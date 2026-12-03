@@ -1,6 +1,16 @@
-# WiZ Panel
+# WiZ Panel – Local Web Controller for Philips WiZ Smart Lights
 
-WiZ Panel is a browser-based controller for WiZ smart lights on your local network. Discover your lights, adjust an entire room from one screen, and save your favorite lighting setups as presets.
+WiZ Panel is a self-hosted, browser-based controller for Philips WiZ smart lights, plugs, and fixtures on your local network. Discover your lights, adjust an entire room from one screen, and save your favorite lighting setups as presets. It runs in Docker or directly with Python, talks to your lights over the LAN using the WiZ local UDP protocol, and needs no cloud account or phone app to control lights that are already set up.
+
+**Keywords:** WiZ, WiZ Connected, Philips WiZ, Philips Smart LED, Signify, smart bulb, smart light, smart plug, local control, LAN control, UDP, home automation, self-hosted, web UI, dashboard, Docker, FastAPI, Python, RGB, tunable white, color temperature, dimmer, rooms, scenes, presets, timers.
+
+> [!IMPORTANT]
+> **WiZ Panel only controls lights that are already set up and connected to your Wi-Fi.**
+> - It does **not** add, pair, or configure new lights. Use the official WiZ app to connect new lights to your network first.
+> - It does **not** update or upgrade light firmware. Use the official WiZ app for firmware updates.
+> - It works only with lights on the **same local network** as the computer running WiZ Panel. It does not use the WiZ cloud and cannot control lights remotely over the internet.
+
+## Features
 
 - **Devices** lets you discover lights, rename them, toggle their power, and see their reported lighting settings.
 - **Rooms** groups lights using the room IDs reported by the devices. Open a room to rename it or adjust power, brightness, color, and white temperature for individual lights or the whole room, depending on what the lights support.
@@ -60,8 +70,18 @@ python -m uvicorn main:app
 
 Open <http://127.0.0.1:8000>. This setup uses `wiz_devices.db` in the repository root by default. Set `WIZ_DB_PATH` to an absolute path to use a different database.
 
+## Compatibility
+
+WiZ Panel works with devices that use the WiZ local protocol, including Philips WiZ Connected bulbs, light strips, plugs, and fixtures. Available controls depend on what each device reports: for example, a smart plug offers only power, a tunable-white bulb adds brightness and white temperature, and a full-color bulb adds RGB color.
+
+Philips also sells Hue lights, which use a different system (Zigbee and the Hue Bridge) and are **not** supported.
+
 ## Troubleshooting
 
 - **No lights discovered:** Check that the lights are powered and connected to the same local network as the host. Discovery uses UDP broadcast on port `38899`. Guest Wi-Fi, client isolation, or a separate VLAN can block it. The Compose configuration uses host networking so the container can broadcast on the LAN.
 - **The web page does not load:** Run `docker compose logs -f` to check startup. If port 8000 is in use, set a different `UVICORN_PORT` and use that port in your browser.
 - **Stopping or updating:** Use `docker compose stop` to stop the app. After updating the source, run `docker compose up -d --build` to rebuild and start it.
+
+## Disclaimer
+
+WiZ Panel is an independent open-source project. It is not affiliated with, endorsed by, or supported by Philips, WiZ, or Signify. Philips and WiZ are trademarks of their respective owners.
