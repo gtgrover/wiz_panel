@@ -8,9 +8,18 @@
   {% if rooms %}
   <ul class="card-grid">
     {% for room in rooms %}
-    <li>
-      <a class="card room-card" href="{{ url_for('room_detail', room_id=room.room_id) }}">
-        <span class="device-icon" aria-hidden="true">⌂</span>
+    {% set is_on = room_states.get(room.room_id, false) %}
+    <li class="card room-card">
+      <form action="{{ url_for('room_control_all') }}" method="post">
+        <input type="hidden" name="room_id" value="{{ room.room_id }}">
+        <input type="hidden" name="view" value="rooms">
+        <button type="submit" name="action" value="{{ 'off' if is_on else 'on' }}"
+                class="device-icon power-toggle{% if is_on %} is-on{% endif %}"
+                aria-label="Power for {{ room.name }}" aria-pressed="{{ 'true' if is_on else 'false' }}"
+                title="Turn all {{ 'off' if is_on else 'on' }}"
+                {% if room.room_id not in room_states %}disabled{% endif %}><span aria-hidden="true">⌂</span></button>
+      </form>
+      <a class="room-link" href="{{ url_for('room_detail', room_id=room.room_id) }}">
         <div><strong>{{ room.name }}</strong><p class="device-address">{{ room.room_id }}</p></div>
         <span class="room-arrow" aria-hidden="true">→</span>
       </a>

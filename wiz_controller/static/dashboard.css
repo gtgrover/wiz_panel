@@ -28,7 +28,7 @@ input { max-width: 100%; }
   gap: 1rem;
 }
 .topbar-inner { min-height: 4.5rem; flex-wrap: wrap; padding-block: .75rem; }
-.brand, nav a, .room-card { text-decoration: none; }
+.brand, nav a, .room-link { text-decoration: none; }
 .brand { color: var(--ink); font-weight: 750; white-space: nowrap; }
 .brand-icon { color: var(--accent); margin-right: .3rem; font-size: 1.35rem; }
 nav, .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
@@ -66,8 +66,9 @@ h3 { font-size: 1.15rem; }
   color: var(--accent);
   font-size: 1.8rem;
 }
-.bulb-toggle { border: 1px solid transparent; cursor: pointer; }
-.bulb-toggle:hover { border-color: currentColor; }
+.power-toggle { border: 1px solid transparent; cursor: pointer; }
+.power-toggle:enabled:hover { border-color: currentColor; }
+.power-toggle:disabled { cursor: default; opacity: .6; }
 .bulb {
   position: relative;
   width: .9rem;
@@ -120,9 +121,9 @@ summary { color: var(--accent); cursor: pointer; font-size: .9rem; }
 input[type="text"] { background: var(--background); }
 input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
 input[type="color"] { vertical-align: middle; }
-.room-card { flex-direction: row; align-items: center; gap: .8rem; color: var(--ink); height: 100%; overflow-wrap: anywhere; }
+.room-card { flex-direction: row; align-items: center; gap: .8rem; }
 .room-card:hover { border-color: var(--accent); }
-.room-card > div { min-width: 0; }
+.room-link { display: flex; flex: 1; align-items: center; gap: .8rem; min-width: 0; color: var(--ink); overflow-wrap: anywhere; }
 .room-arrow { color: var(--accent); margin-left: auto; }
 .metrics { display: flex; flex-wrap: wrap; gap: .6rem 1rem; margin: 1rem 0 0; }
 .metrics dt { color: var(--muted); font-size: .78rem; }

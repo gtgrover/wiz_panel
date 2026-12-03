@@ -4,7 +4,7 @@
     <form action="/toggle_power" method="post">
       <input type="hidden" name="ip" value="{{ ip }}">
       <input type="hidden" name="view" value="{{ view }}">
-      <button type="submit" class="device-icon bulb-toggle{% if state %} is-on{% endif %}"
+      <button type="submit" class="device-icon power-toggle{% if state %} is-on{% endif %}"
               aria-label="Toggle power for {{ label }}"
               {% if state is not none %}aria-pressed="{{ 'true' if state else 'false' }}"{% endif %}
               title="Toggle power"><span class="bulb" aria-hidden="true"></span></button>

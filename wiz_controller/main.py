@@ -3,6 +3,7 @@ from fastapi import FastAPI, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
+from concurrent.futures import ThreadPoolExecutor
 from threading import Timer
 import datetime
 
@@ -96,10 +97,24 @@ def toggle_power(request: Request, ip: str = Form(...), view: str = Form("dashbo
 
 @app.get("/rooms", response_class=HTMLResponse)
 def rooms(request: Request):
-    db = SessionLocal()
-    rooms = db.query(RoomDB).all()
-    db.close()
-    return templates.TemplateResponse("rooms.html", {"request": request, "rooms": rooms})
+    with SessionLocal() as db:
+        rooms = db.query(RoomDB).all()
+        room_states = {}
+        devices = db.query(WizDeviceDB).filter(WizDeviceDB.room_id.in_(
+            [room.room_id for room in rooms]
+        )).all()
+
+    with ThreadPoolExecutor(max_workers=16) as executor:
+        statuses = executor.map(get_device_status, (device.ip for device in devices))
+        for device, status in zip(devices, statuses):
+            pilot = status.get("result", {}) if status else {}
+            room_states.setdefault(device.room_id, False)
+            if pilot.get("state", device.state):
+                room_states[device.room_id] = True
+
+    return templates.TemplateResponse("rooms.html", {
+        "request": request, "rooms": rooms, "room_states": room_states,
+    })
 
 @app.get("/room/{room_id}", response_class=HTMLResponse)
 def room_detail(request: Request, room_id: str):
@@ -174,16 +189,14 @@ def room_control(ip: str = Form(...), action: str = Form(...), room_id: str = Fo
     return RedirectResponse(f"/room/{room_id}", status_code=303)
 
 @app.post("/room/control_all")
-def room_control_all(room_id: str = Form(...), action: str = Form(...), color: str = Form(None), brightness: str = Form(None), kelvin: str = Form(None)):
+def room_control_all(room_id: str = Form(...), action: str = Form(...), color: str = Form(None), brightness: str = Form(None), kelvin: str = Form(None), view: str = Form("room")):
     db = SessionLocal()
     devices = db.query(WizDeviceDB).filter_by(room_id=room_id).all()
     for device in devices:
-        if action == "on":
-            send_command(device.ip, {"method": "setState", "params": {"state": True}})
-            device.state = True
-        elif action == "off":
-            send_command(device.ip, {"method": "setState", "params": {"state": False}})
-            device.state = False
+        if action in ("on", "off"):
+            state = action == "on"
+            send_command(device.ip, {"method": "setState", "params": {"state": state}})
+            device.state = state
         elif action == "set_color" and color:
             rgb = tuple(int(color.lstrip('#')[i:i+2], 16) for i in (0, 2, 4))
             send_command(device.ip, {"method": "setPilot", "params": {"r": rgb[0], "g": rgb[1], "b": rgb[2]}})
@@ -193,6 +206,8 @@ def room_control_all(room_id: str = Form(...), action: str = Form(...), color: s
             send_command(device.ip, {"method": "setPilot", "params": {"temp": int(kelvin)}})
     db.commit()
     db.close()
+    if view == "rooms":
+        return RedirectResponse("/rooms", status_code=303)
     return RedirectResponse(f"/room/{room_id}", status_code=303)
 
 @app.get("/status", response_class=HTMLResponse)
