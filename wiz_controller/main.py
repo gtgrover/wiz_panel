@@ -26,23 +26,41 @@ scheduled_timers = {
 def home():
     return RedirectResponse("/rooms")
 
-@app.get("/dashboard", response_class=HTMLResponse)
-def index(request: Request):
-    db = SessionLocal()
-    device_objs = db.query(WizDeviceDB).all()
-    room_map = {room.room_id: room.name for room in db.query(RoomDB).all()}
-    devices = {}
-    for dev in device_objs:
-        room_name = room_map.get(dev.room_id, "") if dev.room_id else ""
-        devices[dev.ip] = {
-            "alias": dev.alias,
-            "room_id": dev.room_id,
-            "room_name": room_name,
-            "is_new": dev.is_new,
-            "state": dev.state
-        }
-    db.close()
-    return templates.TemplateResponse("index.html", {"request": request, "devices": devices, "groups": groups})
+def device_details(device, status):
+    pilot = status.get("result", {}) if status else {}
+    return {
+        "alias": device.alias,
+        "ip": device.ip,
+        "room_id": device.room_id,
+        "is_new": device.is_new,
+        "state": pilot.get("state", device.state),
+        "color": "#{:02x}{:02x}{:02x}".format(pilot.get("r", 0), pilot.get("g", 0), pilot.get("b", 0)),
+        "brightness": pilot.get("dimming", ""),
+        "kelvin": pilot.get("temp", ""),
+        "info": pilot,
+    }
+
+
+@app.get("/devices", response_class=HTMLResponse)
+def devices_page(request: Request):
+    with SessionLocal() as db:
+        device_rows = db.query(WizDeviceDB).all()
+        room_names = {room.room_id: room.name for room in db.query(RoomDB).all()}
+
+    with ThreadPoolExecutor(max_workers=16) as executor:
+        statuses = executor.map(get_device_status, (device.ip for device in device_rows))
+        device_list = [device_details(device, status) for device, status in zip(device_rows, statuses)]
+
+    return templates.TemplateResponse("devices.html", {
+        "request": request, "devices": device_list, "room_names": room_names,
+    })
+
+
+@app.get("/dashboard", include_in_schema=False)
+@app.get("/status", include_in_schema=False)
+def legacy_devices_page():
+    return RedirectResponse("/devices")
+
 
 @app.post("/discover")
 def discover():
@@ -51,7 +69,7 @@ def discover():
         ip = dev['ip']
         if ip not in devices:
             devices[ip] = WizDevice(ip=ip, alias=f"Wiz-{ip}")
-    return RedirectResponse("/dashboard", status_code=303)
+    return RedirectResponse("/devices", status_code=303)
 
 @app.post("/set_alias")
 def set_alias(ip: str = Form(...), alias: str = Form(...)):
@@ -62,26 +80,26 @@ def set_alias(ip: str = Form(...), alias: str = Form(...)):
         device.is_new = False  # Mark as not new after renaming
         db.commit()
     db.close()
-    return RedirectResponse("/dashboard", status_code=303)
+    return RedirectResponse("/devices", status_code=303)
 
 @app.post("/create_group")
 def create_group(name: str = Form(...), ips: str = Form(...)):
     groups[name] = DeviceGroup(name=name, device_ips=ips.split(","))
-    return RedirectResponse("/dashboard", status_code=303)
+    return RedirectResponse("/devices", status_code=303)
 
 @app.post("/turn_on")
 def turn_on(ip: str = Form(...)):
     send_command(ip, {"method": "setState", "params": {"state": True}})
-    return RedirectResponse("/dashboard", status_code=303)
+    return RedirectResponse("/devices", status_code=303)
 
 @app.post("/turn_off")
 def turn_off(ip: str = Form(...)):
     send_command(ip, {"method": "setState", "params": {"state": False}})
-    return RedirectResponse("/dashboard", status_code=303)
+    return RedirectResponse("/devices", status_code=303)
 
 @app.post("/toggle_power")
-def toggle_power(request: Request, ip: str = Form(...), view: str = Form("dashboard")):
-    destination = "/status" if view == "status" else "/dashboard"
+def toggle_power(request: Request, ip: str = Form(...), view: str = Form("devices")):
+    destination = "/devices"
     with SessionLocal() as db:
         device = db.query(WizDeviceDB).filter_by(ip=ip).first()
         if device:
@@ -122,20 +140,7 @@ def room_detail(request: Request, room_id: str):
     room = db.query(RoomDB).filter_by(room_id=room_id).first()
     devices_db = db.query(WizDeviceDB).filter_by(room_id=room_id).all()
     presets = db.query(RoomPresetDB).filter_by(room_id=room_id).all()
-    devices = []
-    for dev in devices_db:
-        status = get_device_status(dev.ip)
-        pilot = status.get('result', {}) if status else {}
-        devices.append({
-            "alias": dev.alias,
-            "ip": dev.ip,
-            "state": pilot.get("state", dev.state),
-            "color": "#{:02x}{:02x}{:02x}".format(pilot.get("r",0), pilot.get("g",0), pilot.get("b",0)),
-            "brightness": pilot.get("dimming", ""),
-            "kelvin": pilot.get("temp", ""),
-            "info": pilot,
-            "is_new": getattr(dev, "is_new", False)
-        })
+    devices = [device_details(device, get_device_status(device.ip)) for device in devices_db]
     # Gather timer info for all_off and each preset
     timer_info = {}
     all_off_key = (room_id, 'all_off')
@@ -209,26 +214,6 @@ def room_control_all(room_id: str = Form(...), action: str = Form(...), color: s
     if view == "rooms":
         return RedirectResponse("/rooms", status_code=303)
     return RedirectResponse(f"/room/{room_id}", status_code=303)
-
-@app.get("/status", response_class=HTMLResponse)
-def status(request: Request):
-    db = SessionLocal()
-    device_objs = db.query(WizDeviceDB).all()
-    devices = []
-    for dev in device_objs:
-        status = get_device_status(dev.ip)
-        pilot = status.get('result', {}) if status else {}
-        devices.append({
-            "alias": dev.alias,
-            "ip": dev.ip,
-            "state": pilot.get("state", dev.state),
-            "color": "#{:02x}{:02x}{:02x}".format(pilot.get("r",0), pilot.get("g",0), pilot.get("b",0)),
-            "brightness": pilot.get("dimming", ""),
-            "kelvin": pilot.get("temp", ""),
-            "info": pilot
-        })
-    db.close()
-    return templates.TemplateResponse("status.html", {"request": request, "devices": devices})
 
 @app.post("/room/{room_id}/save_preset")
 async def save_room_preset(request: Request, room_id: str, name: str = Form(...)):

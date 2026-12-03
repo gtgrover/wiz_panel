@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "device_card.html" import identity, ip_address, lighting_metrics %}
+{% set page = 'devices' %}
+{% block title %}Devices{% endblock %}
+{% block content %}
+  <div class="page-heading">
+    <h1>Devices</h1>
+    <form action="/discover" method="post"><button class="btn primary">Discover Devices</button></form>
+  </div>
+  {% if devices %}
+  <ul class="card-grid">
+    {% for dev in devices %}
+    <li class="card">
+      {{ identity(dev.alias, dev.ip, dev.state, page, dev.is_new and dev.alias.startswith('Wiz-')) }}
+      <details class="card-controls">
+        <summary>Light settings</summary>
+        {{ ip_address(dev.ip) }}
+        <p class="device-room">
+          {% if room_names.get(dev.room_id) %}<a href="{{ url_for('room_detail', room_id=dev.room_id) }}">{{ room_names.get(dev.room_id) }}</a>{% else %}Unassigned{% endif %}
+        </p>
+        {{ lighting_metrics(dev) }}
+        <form class="actions rename" action="/set_alias" method="post">
+          <input type="hidden" name="ip" value="{{ dev.ip }}">
+          <input type="text" name="alias" aria-label="Name for {{ dev.alias }}" value="{{ dev.alias }}">
+          <button class="btn">Rename</button>
+        </form>
+        <details>
+          <summary>Device diagnostics</summary>
+          <pre>{{ dev.info | tojson(indent=2) }}</pre>
+        </details>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+    <p class="empty">No devices yet. Select Discover Devices to scan your network.</p>
+  {% endif %}
+{% endblock %}

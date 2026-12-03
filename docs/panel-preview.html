@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WiZ Panel preview</title>
+  <link rel="stylesheet" href="../wiz_controller/static/dashboard.css">
+  <style>
+    .preview-lights { margin-top: 1rem; }
+    .preview-lights li { display: flex; align-items: center; gap: .75rem; padding-block: .65rem; border-top: 1px solid var(--border); }
+    .preview-lights .device-icon { width: 2.5rem; height: 2.5rem; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <span class="brand"><span class="brand-icon" aria-hidden="true">✦</span> WiZ Panel</span>
+    </div>
+  </header>
+  <main class="shell content">
+    <div class="page-heading">
+      <div><h1>Rooms</h1><p>Sample rooms and lights</p></div>
+    </div>
+    <div class="card-grid">
+      <section class="card" aria-labelledby="living-room">
+        <div class="card-top">
+          <span class="device-icon is-on" role="img" aria-label="Room on">⌂</span>
+          <div><h2 id="living-room">Living Room</h2><p class="device-address">101</p></div>
+        </div>
+        <ul class="preset-list preview-lights">
+          <li><span class="device-icon is-on" role="img" aria-label="On"><span class="bulb" aria-hidden="true"></span></span> Floor Lamp</li>
+          <li><span class="device-icon" role="img" aria-label="Off"><span class="bulb" aria-hidden="true"></span></span> Table Lamp</li>
+          <li><span class="device-icon is-on" role="img" aria-label="On"><span class="bulb" aria-hidden="true"></span></span> Ceiling Light</li>
+        </ul>
+      </section>
+      <section class="card" aria-labelledby="kitchen">
+        <div class="card-top">
+          <span class="device-icon" role="img" aria-label="Room off">⌂</span>
+          <div><h2 id="kitchen">Kitchen</h2><p class="device-address">102</p></div>
+        </div>
+        <ul class="preset-list preview-lights">
+          <li><span class="device-icon" role="img" aria-label="Off"><span class="bulb" aria-hidden="true"></span></span> Island Pendants</li>
+          <li><span class="device-icon" role="img" aria-label="Off"><span class="bulb" aria-hidden="true"></span></span> Counter Lights</li>
+        </ul>
+      </section>
+      <section class="card" aria-labelledby="bedroom">
+        <div class="card-top">
+          <span class="device-icon is-on" role="img" aria-label="Room on">⌂</span>
+          <div><h2 id="bedroom">Bedroom</h2><p class="device-address">103</p></div>
+        </div>
+        <ul class="preset-list preview-lights">
+          <li><span class="device-icon is-on" role="img" aria-label="On"><span class="bulb" aria-hidden="true"></span></span> Bedside Lamp</li>
+          <li><span class="device-icon" role="img" aria-label="Off"><span class="bulb" aria-hidden="true"></span></span> Reading Light</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

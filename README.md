@@ -2,10 +2,13 @@
 
 WiZ Panel is a browser-based controller for WiZ smart lights on your local network. Discover your lights, adjust an entire room from one screen, and save your favorite lighting setups as presets.
 
-- **Dashboard** discovers lights and lets you rename them and toggle their power.
+- **Devices** lets you discover lights, rename them, toggle their power, and see their reported lighting settings.
 - **Rooms** groups lights using the room IDs reported by the devices. Open a room to rename it or adjust power, brightness, color, and white temperature for individual lights or the whole room, depending on what the lights support.
 - **Room Presets** saves the current state of each light in a room so you can restore it later. Apply a preset or turn the room off after a countdown or at a specific local time.
-- **Status** shows the lighting settings reported by each device.
+
+## Panel preview
+
+Open the [static Rooms preview](docs/panel-preview.html) in a browser from a local copy of this repository. It shows three sample rooms and seven lights, with warm icons marking the lights and rooms that are on.
 
 ## Quick start on Linux
 
@@ -19,8 +22,8 @@ docker compose up -d --build
 If you use standalone Compose, replace `docker compose` with `docker-compose` throughout.
 
 1. Open <http://127.0.0.1:8000> on the Docker host. From another device on the same LAN, use the host’s LAN IP and port 8000.
-2. Go to **Dashboard** and select **Discover Devices**.
-3. Open **Rooms** and select a room to control its lights. Devices that report no room ID appear as **Unassigned** on the Dashboard.
+2. Go to **Devices** and select **Discover Devices**.
+3. Open **Rooms** and select a room to control its lights. Devices that report no room ID appear as **Unassigned** on the Devices page.
 
 WiZ Panel has no sign-in. Keep it on a trusted network and avoid forwarding its port to the internet. To limit browser access to the Docker host, set `UVICORN_HOST=127.0.0.1`.
 

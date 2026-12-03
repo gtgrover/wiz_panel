@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Dashboard{% endblock %} | WiZ Panel</title>
+  <title>{% block title %}Devices{% endblock %} | WiZ Panel</title>
   <link rel="stylesheet" href="{{ url_for('static', path='dashboard.css') }}">
 </head>
 <body>
@@ -12,8 +12,7 @@
       <a class="brand" href="/"><span class="brand-icon" aria-hidden="true">✦</span> WiZ Panel</a>
       <nav aria-label="Main navigation">
         <a href="/rooms" {% if page == 'rooms' %}aria-current="page"{% elif page == 'room' %}aria-current="location"{% endif %}>Rooms</a>
-        <a href="/dashboard" {% if page == 'dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
-        <a href="/status" {% if page == 'status' %}aria-current="page"{% endif %}>Status</a>
+        <a href="/devices" {% if page == 'devices' %}aria-current="page"{% endif %}>Devices</a>
       </nav>
     </div>
   </header>
