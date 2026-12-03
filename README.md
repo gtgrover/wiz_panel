@@ -1,0 +1,64 @@
+# WiZ Panel
+
+WiZ Panel is a browser-based controller for WiZ smart lights on your local network. Discover your lights, adjust an entire room from one screen, and save your favorite lighting setups as presets.
+
+- **Dashboard** discovers lights and lets you rename them and toggle their power.
+- **Rooms** groups lights using the room IDs reported by the devices. Open a room to rename it or adjust power, brightness, color, and white temperature for individual lights or the whole room, depending on what the lights support.
+- **Room Presets** saves the current state of each light in a room so you can restore it later. Apply a preset or turn the room off after a countdown or at a specific local time.
+- **Status** shows the lighting settings reported by each device.
+
+## Quick start on Linux
+
+You’ll need Docker Engine with Docker Compose and at least one WiZ light connected to the same local network as the Docker host. Clone or download this repository from GitHub, then run these commands from the repository root:
+
+```sh
+mkdir -p wiz-data
+docker compose up -d --build
+```
+
+If you use standalone Compose, replace `docker compose` with `docker-compose` throughout.
+
+1. Open <http://127.0.0.1:8000> on the Docker host. From another device on the same LAN, use the host’s LAN IP and port 8000.
+2. Go to **Dashboard** and select **Discover Devices**.
+3. Open **Rooms** and select a room to control its lights. Devices that report no room ID appear as **Unassigned** on the Dashboard.
+
+WiZ Panel has no sign-in. Keep it on a trusted network and avoid forwarding its port to the internet. To limit browser access to the Docker host, set `UVICORN_HOST=127.0.0.1`.
+
+## Configuration
+
+Set these options in a `.env` file next to `docker-compose.yml`, then run `docker compose up -d` to apply the changes.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `UVICORN_HOST` | `0.0.0.0` | Address the web server listens on |
+| `UVICORN_PORT` | `8000` | Port the web server listens on |
+| `WIZ_UID` | `1000` | User ID for the container process |
+| `WIZ_GID` | `1000` | Group ID for the container process |
+
+If the container cannot write to `wiz-data/`, run `id -u` and `id -g` as the user who owns the directory and use those values for `WIZ_UID` and `WIZ_GID`.
+
+## Data and timers
+
+SQLite stores discovered devices, names, and room presets in `wiz-data/wiz_devices.db`. This file stays on the host when the container is rebuilt or replaced. To migrate an existing installation, stop the original app and copy its `wiz_devices.db` into `wiz-data/` before starting the container for the first time.
+
+Timers run once and are cleared when the app restarts. A time of day that has already passed is scheduled for the next day. The container uses the host’s local time.
+
+## Run directly with Python
+
+For a Docker-free setup on Linux, use Python 3.12 and run these commands from the repository root:
+
+```sh
+python3 -m venv venv
+. venv/bin/activate
+python -m pip install -r requirements.txt
+cd wiz_controller
+python -m uvicorn main:app
+```
+
+Open <http://127.0.0.1:8000>. This setup uses `wiz_devices.db` in the repository root by default. Set `WIZ_DB_PATH` to an absolute path to use a different database.
+
+## Troubleshooting
+
+- **No lights discovered:** Check that the lights are powered and connected to the same local network as the host. Discovery uses UDP broadcast on port `38899`. Guest Wi-Fi, client isolation, or a separate VLAN can block it. The Compose configuration uses host networking so the container can broadcast on the LAN.
+- **The web page does not load:** Run `docker compose logs -f` to check startup. If port 8000 is in use, set a different `UVICORN_PORT` and use that port in your browser.
+- **Stopping or updating:** Use `docker compose stop` to stop the app. After updating the source, run `docker compose up -d --build` to rebuild and start it.

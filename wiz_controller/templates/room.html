@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% from "device_card.html" import identity, ip_address, lighting_metrics %}
+{% set page = 'room' %}
+{% block title %}{{ room.name }}{% endblock %}
+{% block content %}
+  <div class="page-heading">
+    <div><h1>{{ room.name }}</h1><p>Room ID {{ room.room_id }}</p></div>
+  </div>
+    <ul class="card-grid room-devices">
+      {% for device in devices %}
+      <li class="card">
+        {{ identity(device.alias, device.ip, device.state, page, device.is_new and device.alias.startswith('Wiz-')) }}
+        <details class="card-controls">
+          <summary>Light settings</summary>
+          {{ ip_address(device.ip) }}
+          {{ lighting_metrics(device) }}
+          <form class="device-controls" action="/room/control" method="post">
+            <input type="hidden" name="ip" value="{{ device.ip }}">
+            <input type="hidden" name="room_id" value="{{ room.room_id }}">
+              <label>Color:</label>
+              <input type="color" name="color" value="{{ device.color }}">
+              <button class="btn" name="action" value="set_color">Set Color</button>
+              <br><br>
+              <label>Brightness:</label>
+              <input type="range" name="brightness" min="10" max="100" step="1" value="{{ device.brightness }}" id="brightness_slider_{{ loop.index }}" oninput="document.getElementById('brightness_display_{{ loop.index }}').textContent = this.value + '%'">
+              <span id="brightness_display_{{ loop.index }}">{{ device.brightness }}%</span>
+              <button class="btn" name="action" value="set_brightness">Set Brightness</button>
+              <br><br>
+              <label>White (Kelvin):</label>
+              <input type="range" name="kelvin" min="2200" max="6500" step="100" value="{{ device.kelvin }}" id="kelvin_slider_{{ loop.index }}" oninput="document.getElementById('kelvin_display_{{ loop.index }}').textContent = this.value + 'K';">
+              <span id="kelvin_display_{{ loop.index }}">{{ device.kelvin }}K</span>
+              <button class="btn" name="action" value="set_kelvin">Set White</button>
+          </form>
+        </details>
+      </li>
+      {% else %}
+      <li class="empty">No devices in this room.</li>
+      {% endfor %}
+    </ul>
+    <details class="panel">
+      <summary>Room Controls</summary>
+      <form action="/room/control_all" method="post">
+        <input type="hidden" name="room_id" value="{{ room.room_id }}">
+        <button class="btn" name="action" value="on">Turn All On</button>
+        <button class="btn" name="action" value="off">Turn All Off</button>
+        <br><br>
+        <label>Set All Color:</label>
+        <input type="color" name="color">
+        <button class="btn" name="action" value="set_color">Set Color</button>
+        <br><br>
+        <label>Set All Brightness:</label>
+        <input type="range" name="brightness" min="10" max="100" step="1" id="all_brightness_slider" oninput="document.getElementById('all_brightness_display').textContent = this.value + '%'">
+        <span id="all_brightness_display">&nbsp;</span>
+        <button class="btn" name="action" value="set_brightness">Set Brightness</button>
+        <br><br>
+        <label>Set All White (Kelvin):</label>
+        <input type="range" name="kelvin" min="2200" max="6500" step="100" id="all_kelvin_slider" oninput="document.getElementById('all_kelvin_display').textContent = this.value + 'K';">
+        <span id="all_kelvin_display">{{ 2200 }}K</span>
+        <button class="btn" name="action" value="set_kelvin">Set White</button>
+      </form>
+    </details>
+    <details class="panel">
+      <summary>Room Presets</summary>
+      <form action="/room/{{ room.room_id }}/save_preset" method="post" style="margin-bottom:18px;">
+        <input type="text" name="name" placeholder="Preset Name" required>
+        <button class="btn">Save Preset (Current States)</button>
+      </form>
+      <ul class="preset-list">
+        {% for preset in presets %}
+        <li class="preset-row">
+          <span style="flex:1;">{{ preset.name }}</span>
+          <form action="/room/{{ room.room_id }}/apply_preset" method="post" style="display:inline;">
+            <input type="hidden" name="preset_id" value="{{ preset.id }}">
+            <button class="btn" title="Apply">Apply</button>
+          </form>
+          <form action="/room/{{ room.room_id }}/update_preset" method="post" style="display:inline;">
+            <input type="hidden" name="preset_id" value="{{ preset.id }}">
+            <button class="btn" title="Update">Update</button>
+          </form>
+          <form action="/room/{{ room.room_id }}/delete_preset" method="post" style="display:inline;">
+            <input type="hidden" name="preset_id" value="{{ preset.id }}">
+            <button class="btn delete-btn" title="Delete">Delete</button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+    </details>
+    <form action="/room/rename" method="post">
+      <input type="hidden" name="room_id" value="{{ room.room_id }}">
+      <input type="text" name="name" value="{{ room.name }}" placeholder="Room Name">
+      <button class="btn">Rename Room</button>
+    </form>
+{% endblock %}
+{% block scripts %}
+  <script>
+    document.getElementById('all_kelvin_slider').value = {{ 2200 }};
+    document.getElementById('all_kelvin_display').textContent = document.getElementById('all_kelvin_slider').value + 'K';
+    document.getElementById('all_brightness_slider').value = 10;
+    document.getElementById('all_brightness_display').textContent = document.getElementById('all_brightness_slider').value + '%';
+    {% for device in devices %}
+      document.getElementById('kelvin_slider_{{ loop.index }}').oninput = function() {
+        document.getElementById('kelvin_display_{{ loop.index }}').textContent = this.value + 'K';
+      };
+      document.getElementById('brightness_slider_{{ loop.index }}').oninput = function() {
+        document.getElementById('brightness_display_{{ loop.index }}').textContent = this.value + '%';
+      };
+    {% endfor %}
+  </script>
+{% endblock %}

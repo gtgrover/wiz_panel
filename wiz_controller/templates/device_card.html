@@ -1,0 +1,26 @@
+{% macro identity(alias, ip, state, view, is_new=false) %}
+  {% set label = 'WiZ light' if alias == 'Wiz-' ~ ip else alias %}
+  <div class="card-top">
+    <form action="/toggle_power" method="post">
+      <input type="hidden" name="ip" value="{{ ip }}">
+      <input type="hidden" name="view" value="{{ view }}">
+      <button type="submit" class="device-icon bulb-toggle{% if state %} is-on{% endif %}"
+              aria-label="Toggle power for {{ label }}"
+              {% if state is not none %}aria-pressed="{{ 'true' if state else 'false' }}"{% endif %}
+              title="Toggle power"><span class="bulb" aria-hidden="true"></span></button>
+    </form>
+    <h3>{{ label }}{% if is_new %} <span class="badge">New</span>{% endif %}</h3>
+  </div>
+{% endmacro %}
+
+{% macro ip_address(ip) %}
+  <p class="device-room">IP address <span class="device-address">{{ ip }}</span></p>
+{% endmacro %}
+
+{% macro lighting_metrics(device) %}
+  <dl class="metrics">
+    <div><dt>Brightness</dt><dd>{{ device.brightness ~ '%' if device.brightness != '' and device.brightness is not none else '—' }}</dd></div>
+    <div><dt>White</dt><dd>{{ device.kelvin ~ ' K' if device.kelvin else '—' }}</dd></div>
+    <div><dt>Color</dt><dd><span class="color-swatch" style="--color: {{ device.color }}"></span>{{ device.color }}</dd></div>
+  </dl>
+{% endmacro %}

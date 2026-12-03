@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% set page = 'rooms' %}
+{% block title %}Rooms{% endblock %}
+{% block content %}
+  <div class="page-heading">
+    <div><h1>Rooms</h1><p>Open a room to control its lights and presets.</p></div>
+  </div>
+  {% if rooms %}
+  <ul class="card-grid">
+    {% for room in rooms %}
+    <li>
+      <a class="card room-card" href="{{ url_for('room_detail', room_id=room.room_id) }}">
+        <span class="device-icon" aria-hidden="true">⌂</span>
+        <div><strong>{{ room.name }}</strong><p class="device-address">{{ room.room_id }}</p></div>
+        <span class="room-arrow" aria-hidden="true">→</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+    <p class="empty">No rooms available.</p>
+  {% endif %}
+{% endblock %}

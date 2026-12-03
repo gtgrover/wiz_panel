@@ -1,0 +1,12 @@
+services:
+  wiz-controller:
+    build: .
+    image: wiz-controller
+    network_mode: host
+    user: "${WIZ_UID:-1000}:${WIZ_GID:-1000}"
+    environment:
+      UVICORN_HOST: "${UVICORN_HOST:-0.0.0.0}"
+      UVICORN_PORT: "${UVICORN_PORT:-8000}"
+    volumes:
+      - ./wiz-data:/data
+      - /etc/localtime:/etc/localtime:ro
