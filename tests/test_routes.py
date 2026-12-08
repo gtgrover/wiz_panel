@@ -3,6 +3,8 @@
 They pin today's behaviour so the readability refactor can't change it by
 accident.
 """
+import re
+
 from database import SessionLocal, RoomPresetDB
 
 KITCHEN = ("10.0.0.1", "10.0.0.2")
@@ -98,3 +100,20 @@ def test_delete_preset(client, lights):
     client.post("/room/r1/delete_preset", data={"preset_id": evening})
     with SessionLocal() as db:
         assert db.query(RoomPresetDB).count() == 0
+
+
+def test_room_page_controls(client, lights):
+    """Each light and the room panel get the same controls, with unique ids and no inline JS or styles."""
+    lights.pilots["10.0.0.1"].update(dimming=80, temp=3000)
+    html = client.get("/room/r1").text
+
+    for action in ("set_color", "set_brightness", "set_kelvin"):
+        assert html.count(f'name="action" value="{action}"') == 3  # 2 lights + whole room
+    assert 'id="light-1-brightness"' in html and 'value="80"' in html
+    assert 'id="room-kelvin"' in html and 'value="2200"' in html
+
+    ids = re.findall(r'\bid="([^"]+)"', html)
+    assert len(ids) == len(set(ids))
+    assert "oninput" not in html and "<br>" not in html
+    # Inline styles only to pass data to CSS (the color swatch's --color), never for layout.
+    assert re.findall(r'style="(?!--)', html) == []

@@ -135,7 +135,11 @@ pre { margin-bottom: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .panel > summary { font-size: 1.05rem; font-weight: 650; }
 .panel[open] > summary, .room-devices { margin-bottom: .85rem; }
 .preset-row { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; padding-block: .5rem; border-top: 1px solid var(--border); }
-.preset-row span { overflow-wrap: anywhere; min-width: 6rem; }
+.preset-name { flex: 1; overflow-wrap: anywhere; min-width: 6rem; }
+.preset-save { margin-bottom: 1.1rem; }
+.control-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-top: .9rem; }
+.control-row label { min-width: 5.5rem; color: var(--muted); }
+.control-row output { min-width: 3.5rem; font-variant-numeric: tabular-nums; }
 .room-devices { margin-top: 1rem; align-items: start; }
 .empty { margin-block: 0; color: var(--muted); grid-column: 1 / -1; }
 
