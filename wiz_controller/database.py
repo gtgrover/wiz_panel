@@ -1,4 +1,4 @@
-# Database setup for Wiz devices
+"""SQLite tables. The file lives at $WIZ_DB_PATH, or wiz_devices.db in the repository root."""
 import os
 from sqlalchemy import create_engine, Column, String, Integer, Boolean, DateTime, ForeignKey, JSON
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
@@ -18,12 +18,12 @@ class WizDeviceDB(Base):
     state = Column(Boolean, default=False)
     info = Column(JSON, default={})
     room_id = Column(String, index=True)
-    is_new = Column(Boolean, default=True)  # New field to track if device is new
+    is_new = Column(Boolean, default=True)  # discovered but not yet renamed; shows a "New" badge
 
 class RoomDB(Base):
     __tablename__ = "rooms"
     id = Column(Integer, primary_key=True, index=True)
-    room_id = Column(String, unique=True, index=True)
+    room_id = Column(String, unique=True, index=True)  # the room id the lights report, not our own id
     name = Column(String, index=True)
 
 class RoomPresetDB(Base):
@@ -31,7 +31,7 @@ class RoomPresetDB(Base):
     id = Column(Integer, primary_key=True, index=True)
     room_id = Column(String, index=True)
     name = Column(String, index=True)
-    settings = Column(JSON)  # Stores a list of device settings for the room
+    settings = Column(JSON)  # one entry per light, as built by rooms.snapshot_room
 
 class TimerDB(Base):
     """A saved timer. It does nothing until lights are assigned to it (see TimerTargetDB)."""

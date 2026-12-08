@@ -1,8 +1,14 @@
-# Device discovery logic
+"""Find WiZ lights by broadcasting on the local network, and save new ones."""
 import socket
 import json
 from database import SessionLocal, WizDeviceDB, RoomDB
 from wiz_control import WIZ_PORT
+
+
+def default_alias(ip):
+    """The name a light gets when discovered; the UI treats it as "not named yet"."""
+    return f"Wiz-{ip}"
+
 
 def discover_wiz_devices(timeout=2):
     devices = []
@@ -21,7 +27,7 @@ def discover_wiz_devices(timeout=2):
                     devices.append({"ip": ip, "data": info})
                     # Save to DB if not exists
                     if not db.query(WizDeviceDB).filter_by(ip=ip).first():
-                        db_dev = WizDeviceDB(ip=ip, alias=f"Wiz-{ip}", info=info, room_id=room_id, is_new=True)
+                        db_dev = WizDeviceDB(ip=ip, alias=default_alias(ip), info=info, room_id=room_id, is_new=True)
                         db.add(db_dev)
                         db.commit()
                     # Create room entry if room_id exists and not in DB

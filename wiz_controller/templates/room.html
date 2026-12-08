@@ -33,7 +33,7 @@
   <ul class="card-grid room-devices">
     {% for device in devices %}
     <li class="card">
-      {{ identity(device.alias, device.ip, device.state, page, device.is_new and device.alias.startswith('Wiz-')) }}
+      {{ identity(device, page) }}
       <details class="card-controls">
         <summary>Light settings</summary>
         {{ ip_address(device.ip) }}

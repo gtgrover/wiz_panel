@@ -1,15 +1,15 @@
-{% macro identity(alias, ip, state, view, is_new=false) %}
-  {% set label = 'WiZ light' if alias == 'Wiz-' ~ ip else alias %}
+{# device: a dict from main.device_details(). view: the page to return to after toggling. #}
+{% macro identity(device, view) %}
   <div class="card-top">
     <form action="/toggle_power" method="post">
-      <input type="hidden" name="ip" value="{{ ip }}">
+      <input type="hidden" name="ip" value="{{ device.ip }}">
       <input type="hidden" name="view" value="{{ view }}">
-      <button type="submit" class="device-icon power-toggle{% if state %} is-on{% endif %}"
-              aria-label="Toggle power for {{ label }}"
-              {% if state is not none %}aria-pressed="{{ 'true' if state else 'false' }}"{% endif %}
+      <button type="submit" class="device-icon power-toggle{% if device.state %} is-on{% endif %}"
+              aria-label="Toggle power for {{ device.label }}"
+              {% if device.state is not none %}aria-pressed="{{ 'true' if device.state else 'false' }}"{% endif %}
               title="Toggle power"><span class="bulb" aria-hidden="true"></span></button>
     </form>
-    <h3>{{ label }}{% if is_new %} <span class="badge">New</span>{% endif %}</h3>
+    <h3>{{ device.label }}{% if device.show_new_badge %} <span class="badge">New</span>{% endif %}</h3>
   </div>
 {% endmacro %}
 

@@ -11,7 +11,7 @@
   <ul class="card-grid">
     {% for dev in devices %}
     <li class="card">
-      {{ identity(dev.alias, dev.ip, dev.state, page, dev.is_new and dev.alias.startswith('Wiz-')) }}
+      {{ identity(dev, page) }}
       <details class="card-controls">
         <summary>Light settings</summary>
         {{ ip_address(dev.ip) }}

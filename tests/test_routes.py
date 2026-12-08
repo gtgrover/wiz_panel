@@ -5,7 +5,7 @@ accident.
 """
 import re
 
-from database import SessionLocal, RoomPresetDB
+from database import SessionLocal, RoomPresetDB, WizDeviceDB
 
 KITCHEN = ("10.0.0.1", "10.0.0.2")
 
@@ -117,3 +117,15 @@ def test_room_page_controls(client, lights):
     assert "oninput" not in html and "<br>" not in html
     # Inline styles only to pass data to CSS (the color swatch's --color), never for layout.
     assert re.findall(r'style="(?!--)', html) == []
+
+
+def test_a_newly_discovered_light_shows_a_new_badge_until_renamed(client, lights):
+    with SessionLocal() as db:
+        db.add(WizDeviceDB(ip="10.0.0.9", alias="Wiz-10.0.0.9", room_id="r1", is_new=True))
+        db.commit()
+    html = client.get("/devices").text
+    assert html.count('class="badge">New<') == 1 and "WiZ light" in html
+
+    client.post("/set_alias", data={"ip": "10.0.0.9", "alias": "Porch"})
+    html = client.get("/devices").text
+    assert 'class="badge">New<' not in html and "Porch" in html
