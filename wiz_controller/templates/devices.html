@@ -5,7 +5,7 @@
 {% block content %}
   <div class="page-heading">
     <h1>Devices</h1>
-    <form action="/discover" method="post"><button class="btn primary">Discover Devices</button></form>
+    <form action="/devices/discover" method="post"><button class="btn primary">Discover Devices</button></form>
   </div>
   {% if devices %}
   <ul class="card-grid">
@@ -19,8 +19,7 @@
           {% if room_names.get(dev.room_id) %}<a href="{{ url_for('room_detail', room_id=dev.room_id) }}">{{ room_names.get(dev.room_id) }}</a>{% else %}Unassigned{% endif %}
         </p>
         {{ lighting_metrics(dev) }}
-        <form class="actions rename" action="/set_alias" method="post">
-          <input type="hidden" name="ip" value="{{ dev.ip }}">
+        <form class="actions rename" action="/devices/{{ dev.ip }}/rename" method="post">
           <input type="text" name="alias" aria-label="Name for {{ dev.alias }}" value="{{ dev.alias }}">
           <button class="btn">Rename</button>
         </form>

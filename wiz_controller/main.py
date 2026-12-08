@@ -13,7 +13,7 @@ from fastapi.templating import Jinja2Templates
 
 import automation
 import timers
-from database import SessionLocal, WizDeviceDB, RoomDB, RoomPresetDB, TimerDB, create_tables
+from database import SessionLocal, Device, Room, RoomPreset, SavedTimer, create_tables
 from rooms import apply_preset, lights_in, snapshot_room
 from wiz_control import get_pilot, set_state, set_pilot, rgb_from_hex, hex_from_pilot
 import wiz_discovery
@@ -81,8 +81,8 @@ def home():
 @app.get("/devices", response_class=HTMLResponse)
 def devices_page(request: Request):
     with SessionLocal() as db:
-        devices = db.query(WizDeviceDB).all()
-        room_names = {room.room_id: room.name for room in db.query(RoomDB).all()}
+        devices = db.query(Device).all()
+        room_names = {room.room_id: room.name for room in db.query(Room).all()}
     details = [device_details(device, pilot) for device, pilot in zip(devices, live_pilots(devices))]
     return templates.TemplateResponse("devices.html", {
         "request": request, "devices": details, "room_names": room_names,
@@ -95,7 +95,7 @@ def legacy_devices_page():
     return RedirectResponse("/devices")
 
 
-@app.post("/discover")
+@app.post("/devices/discover")
 def discover():
     replies = wiz_discovery.scan()  # listens for a couple of seconds; no session open meanwhile
     with SessionLocal() as db:
@@ -103,10 +103,10 @@ def discover():
     return RedirectResponse("/devices", status_code=303)
 
 
-@app.post("/set_alias")
-def set_alias(ip: str = Form(...), alias: str = Form(...)):
+@app.post("/devices/{ip}/rename")
+def rename_device(ip: str, alias: str = Form(...)):
     with SessionLocal() as db:
-        device = db.query(WizDeviceDB).filter_by(ip=ip).first()
+        device = db.query(Device).filter_by(ip=ip).first()
         if device:
             device.alias = alias
             device.is_new = False
@@ -114,11 +114,11 @@ def set_alias(ip: str = Form(...), alias: str = Form(...)):
     return RedirectResponse("/devices", status_code=303)
 
 
-@app.post("/toggle_power")
-def toggle_power(request: Request, ip: str = Form(...), view: str = Form("devices")):
+@app.post("/devices/{ip}/toggle")
+def toggle_device(request: Request, ip: str, view: str = Form("devices")):
     destination = "/devices"
     with SessionLocal() as db:
-        device = db.query(WizDeviceDB).filter_by(ip=ip).first()
+        device = db.query(Device).filter_by(ip=ip).first()
         if device:
             # Ask the light: someone may have switched it at the wall or in the WiZ app.
             new_state = not get_pilot(ip).get("state", device.state)
@@ -135,8 +135,8 @@ def toggle_power(request: Request, ip: str = Form(...), view: str = Form("device
 @app.get("/rooms", response_class=HTMLResponse)
 def rooms_page(request: Request):
     with SessionLocal() as db:
-        rooms = db.query(RoomDB).all()
-        lights = db.query(WizDeviceDB).filter(WizDeviceDB.room_id.in_([room.room_id for room in rooms])).all()
+        rooms = db.query(Room).all()
+        lights = db.query(Device).filter(Device.room_id.in_([room.room_id for room in rooms])).all()
 
     # A room counts as on if any of its lights is on. Rooms with no lights are left out,
     # which the template uses to disable their power button.
@@ -150,50 +150,55 @@ def rooms_page(request: Request):
     })
 
 
-@app.get("/room/{room_id}", response_class=HTMLResponse)
+@app.get("/room/{room_id}", include_in_schema=False)
+def legacy_room_page(room_id: str):
+    return RedirectResponse(f"/rooms/{room_id}")
+
+
+@app.get("/rooms/{room_id}", response_class=HTMLResponse)
 def room_detail(request: Request, room_id: str):
     with SessionLocal() as db:
-        room = db.query(RoomDB).filter_by(room_id=room_id).first()
+        room = db.query(Room).filter_by(room_id=room_id).first()
         lights = lights_in(db, room_id)
-        presets = db.query(RoomPresetDB).filter_by(room_id=room_id).all()
+        presets = db.query(RoomPreset).filter_by(room_id=room_id).all()
     details = [device_details(light, pilot) for light, pilot in zip(lights, live_pilots(lights))]
     return templates.TemplateResponse("room.html", {
         "request": request, "room": room, "devices": details, "presets": presets,
     })
 
 
-@app.post("/room/rename")
-def rename_room(room_id: str = Form(...), name: str = Form(...)):
+@app.post("/rooms/{room_id}/rename")
+def rename_room(room_id: str, name: str = Form(...)):
     with SessionLocal() as db:
-        room = db.query(RoomDB).filter_by(room_id=room_id).first()
+        room = db.query(Room).filter_by(room_id=room_id).first()
         if room:
             room.name = name
             db.commit()
-    return RedirectResponse(f"/room/{room_id}", status_code=303)
+    return RedirectResponse(f"/rooms/{room_id}", status_code=303)
 
 
-@app.post("/room/control")
-def room_control(
-    ip: str = Form(...),
-    room_id: str = Form(...),
+@app.post("/devices/{ip}/control")
+def control_device(
+    ip: str,
     action: str = Form(...),
     color: str = Form(None),
     brightness: str = Form(None),
     kelvin: str = Form(None),
 ):
     with SessionLocal() as db:
-        device = db.query(WizDeviceDB).filter_by(ip=ip).first()
+        device = db.query(Device).filter_by(ip=ip).first()
         if device:
             new_state = control_light(ip, action, color, brightness, kelvin)
             if new_state is not None:
                 device.state = new_state
                 db.commit()
-    return RedirectResponse(f"/room/{room_id}", status_code=303)
+        room_id = device.room_id if device else None
+    return RedirectResponse(f"/rooms/{room_id}" if room_id else "/devices", status_code=303)
 
 
-@app.post("/room/control_all")
-def room_control_all(
-    room_id: str = Form(...),
+@app.post("/rooms/{room_id}/control")
+def control_room(
+    room_id: str,
     action: str = Form(...),
     color: str = Form(None),
     brightness: str = Form(None),
@@ -206,50 +211,50 @@ def room_control_all(
             if new_state is not None:
                 light.state = new_state
         db.commit()
-    return RedirectResponse("/rooms" if view == "rooms" else f"/room/{room_id}", status_code=303)
+    return RedirectResponse("/rooms" if view == "rooms" else f"/rooms/{room_id}", status_code=303)
 
 
 # --- Presets ---------------------------------------------------------------------
 
 def find_preset(db, room_id, preset_id):
-    return db.query(RoomPresetDB).filter_by(id=preset_id, room_id=room_id).first()
+    return db.query(RoomPreset).filter_by(id=preset_id, room_id=room_id).first()
 
 
-@app.post("/room/{room_id}/save_preset")
+@app.post("/rooms/{room_id}/presets")
 def save_room_preset(room_id: str, name: str = Form(...)):
     with SessionLocal() as db:
-        db.add(RoomPresetDB(room_id=room_id, name=name, settings=snapshot_room(db, room_id)))
+        db.add(RoomPreset(room_id=room_id, name=name, settings=snapshot_room(db, room_id)))
         db.commit()
-    return RedirectResponse(f"/room/{room_id}", status_code=303)
+    return RedirectResponse(f"/rooms/{room_id}", status_code=303)
 
 
-@app.post("/room/{room_id}/apply_preset")
-def apply_room_preset(room_id: str, preset_id: int = Form(...)):
+@app.post("/rooms/{room_id}/presets/{preset_id}/apply")
+def apply_room_preset(room_id: str, preset_id: int):
     with SessionLocal() as db:
         preset = find_preset(db, room_id, preset_id)
         if preset:
             apply_preset(preset)
-    return RedirectResponse(f"/room/{room_id}", status_code=303)
+    return RedirectResponse(f"/rooms/{room_id}", status_code=303)
 
 
-@app.post("/room/{room_id}/update_preset")
-def update_room_preset(room_id: str, preset_id: int = Form(...)):
+@app.post("/rooms/{room_id}/presets/{preset_id}/update")
+def update_room_preset(room_id: str, preset_id: int):
     with SessionLocal() as db:
         preset = find_preset(db, room_id, preset_id)
         if preset:
             preset.settings = snapshot_room(db, room_id)
             db.commit()
-    return RedirectResponse(f"/room/{room_id}", status_code=303)
+    return RedirectResponse(f"/rooms/{room_id}", status_code=303)
 
 
-@app.post("/room/{room_id}/delete_preset")
-def delete_room_preset(room_id: str, preset_id: int = Form(...)):
+@app.post("/rooms/{room_id}/presets/{preset_id}/delete")
+def delete_room_preset(room_id: str, preset_id: int):
     with SessionLocal() as db:
         preset = find_preset(db, room_id, preset_id)
         if preset:
             db.delete(preset)
             db.commit()
-    return RedirectResponse(f"/room/{room_id}", status_code=303)
+    return RedirectResponse(f"/rooms/{room_id}", status_code=303)
 
 
 # --- Timers ----------------------------------------------------------------------
@@ -257,10 +262,10 @@ def delete_room_preset(room_id: str, preset_id: int = Form(...)):
 @app.get("/timers", response_class=HTMLResponse)
 def timers_page(request: Request):
     with SessionLocal() as db:
-        saved = db.query(TimerDB).order_by(TimerDB.enabled.desc(), TimerDB.fire_at).all()
-        rooms = db.query(RoomDB).order_by(RoomDB.name).all()
-        lights = db.query(WizDeviceDB).order_by(WizDeviceDB.alias).all()
-        presets = db.query(RoomPresetDB).all()
+        saved = db.query(SavedTimer).order_by(SavedTimer.enabled.desc(), SavedTimer.fire_at).all()
+        rooms = db.query(Room).order_by(Room.name).all()
+        lights = db.query(Device).order_by(Device.alias).all()
+        presets = db.query(RoomPreset).all()
     return templates.TemplateResponse("timers.html", {
         "request": request,
         "timers": saved,
@@ -294,7 +299,7 @@ def create_timer(
         raise HTTPException(400, "Choose a number of minutes or a time of day.")
 
     action, _, preset_id = action.partition(":")  # "on", "off" or "preset:<id>"
-    timer = TimerDB(
+    timer = SavedTimer(
         name=name,
         action=action,
         preset_id=int(preset_id) if preset_id else None,
@@ -312,7 +317,7 @@ def create_timer(
 @app.post("/timers/{timer_id}/targets")
 def assign_timer(timer_id: int, targets: list[str] = Form([])):
     with SessionLocal() as db:
-        timer = db.get(TimerDB, timer_id)
+        timer = db.get(SavedTimer, timer_id)
         if timer:
             timer.targets = automation.parse_targets(targets)
             db.commit()
@@ -322,7 +327,7 @@ def assign_timer(timer_id: int, targets: list[str] = Form([])):
 @app.post("/timers/{timer_id}/toggle")
 def toggle_timer(timer_id: int):
     with SessionLocal() as db:
-        timer = db.get(TimerDB, timer_id)
+        timer = db.get(SavedTimer, timer_id)
         if timer:
             timer.enabled = not timer.enabled
             if timer.enabled:
@@ -340,7 +345,7 @@ def toggle_timer(timer_id: int):
 def delete_timer(timer_id: int):
     automation.disarm(timer_id)
     with SessionLocal() as db:
-        timer = db.get(TimerDB, timer_id)
+        timer = db.get(SavedTimer, timer_id)
         if timer:
             db.delete(timer)
             db.commit()

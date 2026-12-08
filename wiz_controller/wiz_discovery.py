@@ -6,7 +6,7 @@ only writes, so each can be read (and tested) on its own.
 import json
 import socket
 
-from database import WizDeviceDB, RoomDB
+from database import Device, Room
 from wiz_control import WIZ_PORT
 
 
@@ -36,13 +36,13 @@ def scan(timeout=2):
 
 def save_new_lights(db, replies):
     """Add lights and rooms not seen before. Known lights are left alone, keeping their names."""
-    known_ips = {ip for (ip,) in db.query(WizDeviceDB.ip)}
-    known_rooms = {room_id for (room_id,) in db.query(RoomDB.room_id)}
+    known_ips = {ip for (ip,) in db.query(Device.ip)}
+    known_rooms = {room_id for (room_id,) in db.query(Room.room_id)}
     for ip, reply in replies.items():
         room_id = reply.get("result", {}).get("roomId")
         if ip not in known_ips:
-            db.add(WizDeviceDB(ip=ip, alias=default_alias(ip), info=reply, room_id=room_id, is_new=True))
+            db.add(Device(ip=ip, alias=default_alias(ip), info=reply, room_id=room_id, is_new=True))
         if room_id and room_id not in known_rooms:
-            db.add(RoomDB(room_id=room_id, name=f"Room {room_id}"))
+            db.add(Room(room_id=room_id, name=f"Room {room_id}"))
             known_rooms.add(room_id)  # two new lights may share a new room
     db.commit()

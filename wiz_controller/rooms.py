@@ -1,10 +1,10 @@
 """Room-level actions, shared by the web routes and the timers."""
-from database import WizDeviceDB
+from database import Device
 from wiz_control import get_pilot, set_state, set_pilot
 
 
 def lights_in(db, room_id):
-    return db.query(WizDeviceDB).filter_by(room_id=room_id).all()
+    return db.query(Device).filter_by(room_id=room_id).all()
 
 
 def snapshot_room(db, room_id):

@@ -3,7 +3,7 @@ import json
 import socket
 
 import wiz_discovery
-from database import SessionLocal, WizDeviceDB, RoomDB
+from database import SessionLocal, Device, Room
 
 
 class FakeBroadcastSocket:
@@ -47,10 +47,10 @@ def test_discover_saves_new_lights_and_rooms(client, monkeypatch):
     replies = {ip: {"result": {"roomId": room}} for ip, room in [("10.0.0.8", "r9"), ("10.0.0.9", "r9"), ("10.0.0.1", "r1")]}
     monkeypatch.setattr(wiz_discovery, "scan", lambda: replies)
 
-    assert client.post("/discover").status_code == 303
+    assert client.post("/devices/discover").status_code == 303
 
     with SessionLocal() as db:
-        new_light = db.query(WizDeviceDB).filter_by(ip="10.0.0.9").one()
+        new_light = db.query(Device).filter_by(ip="10.0.0.9").one()
         assert (new_light.alias, new_light.room_id, new_light.is_new) == ("Wiz-10.0.0.9", "r9", True)
-        assert db.query(RoomDB).filter_by(room_id="r9").one().name == "Room r9"  # once, though two lights are in it
-        assert db.query(WizDeviceDB).filter_by(ip="10.0.0.1").one().alias == "Sink"  # existing light untouched
+        assert db.query(Room).filter_by(room_id="r9").one().name == "Room r9"  # once, though two lights are in it
+        assert db.query(Device).filter_by(ip="10.0.0.1").one().alias == "Sink"  # existing light untouched

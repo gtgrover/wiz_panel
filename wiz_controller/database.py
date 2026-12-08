@@ -10,7 +10,8 @@ engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
-class WizDeviceDB(Base):
+
+class Device(Base):
     __tablename__ = "wiz_devices"
     id = Column(Integer, primary_key=True, index=True)
     ip = Column(String, unique=True, index=True)
@@ -20,21 +21,24 @@ class WizDeviceDB(Base):
     room_id = Column(String, index=True)
     is_new = Column(Boolean, default=True)  # discovered but not yet renamed; shows a "New" badge
 
-class RoomDB(Base):
+
+class Room(Base):
     __tablename__ = "rooms"
     id = Column(Integer, primary_key=True, index=True)
     room_id = Column(String, unique=True, index=True)  # the room id the lights report, not our own id
     name = Column(String, index=True)
 
-class RoomPresetDB(Base):
+
+class RoomPreset(Base):
     __tablename__ = "room_presets"
     id = Column(Integer, primary_key=True, index=True)
     room_id = Column(String, index=True)
     name = Column(String, index=True)
     settings = Column(JSON)  # one entry per light, as built by rooms.snapshot_room
 
-class TimerDB(Base):
-    """A saved timer. It does nothing until lights are assigned to it (see TimerTargetDB)."""
+
+class SavedTimer(Base):
+    """A saved timer. It does nothing until lights are assigned to it (see TimerTarget)."""
     __tablename__ = "timers"
     id = Column(Integer, primary_key=True)
     name = Column(String)
@@ -43,9 +47,10 @@ class TimerDB(Base):
     fire_at = Column(DateTime)  # the next firing, in local time
     repeat_daily = Column(Boolean, default=False)
     enabled = Column(Boolean, default=True)
-    targets = relationship("TimerTargetDB", cascade="all, delete-orphan", lazy="selectin")
+    targets = relationship("TimerTarget", cascade="all, delete-orphan", lazy="selectin")
 
-class TimerTargetDB(Base):
+
+class TimerTarget(Base):
     """One thing a timer switches: a device (by IP), a room (by WiZ room id) or the whole house."""
     __tablename__ = "timer_targets"
     id = Column(Integer, primary_key=True)

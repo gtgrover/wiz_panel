@@ -10,8 +10,7 @@
     {% for room in rooms %}
     {% set is_on = room_states.get(room.room_id, false) %}
     <li class="card room-card">
-      <form action="{{ url_for('room_control_all') }}" method="post">
-        <input type="hidden" name="room_id" value="{{ room.room_id }}">
+      <form action="{{ url_for('control_room', room_id=room.room_id) }}" method="post">
         <input type="hidden" name="view" value="rooms">
         <button type="submit" name="action" value="{{ 'off' if is_on else 'on' }}"
                 class="device-icon power-toggle{% if is_on %} is-on{% endif %}"

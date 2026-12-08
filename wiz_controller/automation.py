@@ -6,7 +6,7 @@ is armed with the in-memory engine in timers.py under the key ("timer", id).
 import datetime
 
 import timers
-from database import SessionLocal, TimerDB, TimerTargetDB, RoomPresetDB, WizDeviceDB
+from database import SessionLocal, SavedTimer, TimerTarget, RoomPreset, Device
 from rooms import apply_preset, lights_in
 from wiz_control import set_state
 
@@ -17,7 +17,7 @@ def parse_targets(values):
     for value in dict.fromkeys(values):  # drop repeats, keep order
         kind, _, ref = value.partition(":")
         if kind in ("house", "room", "device"):
-            targets.append(TimerTargetDB(kind=kind, ref=ref or None))
+            targets.append(TimerTarget(kind=kind, ref=ref or None))
     return targets
 
 
@@ -31,11 +31,11 @@ def lights_for(db, timer):
     lights = {}
     for target in timer.targets:
         if target.kind == "house":
-            found = db.query(WizDeviceDB).all()
+            found = db.query(Device).all()
         elif target.kind == "room":
             found = lights_in(db, target.ref)
         else:
-            found = db.query(WizDeviceDB).filter_by(ip=target.ref).all()
+            found = db.query(Device).filter_by(ip=target.ref).all()
         for light in found:
             lights.setdefault(light.ip, light)
     return list(lights.values())
@@ -43,7 +43,7 @@ def lights_for(db, timer):
 
 def run(db, timer):
     if timer.action == "preset":
-        preset = db.get(RoomPresetDB, timer.preset_id)
+        preset = db.get(RoomPreset, timer.preset_id)
         if preset:
             apply_preset(preset)
         return
@@ -56,7 +56,7 @@ def run(db, timer):
 
 def fire(timer_id):
     with SessionLocal() as db:
-        timer = db.get(TimerDB, timer_id)
+        timer = db.get(SavedTimer, timer_id)
         if not timer or not timer.enabled:
             return
         run(db, timer)
@@ -87,12 +87,12 @@ def arm_saved_timers():
     """
     now = datetime.datetime.now()
     with SessionLocal() as db:
-        for timer in db.query(TimerDB).filter_by(enabled=True):
+        for timer in db.query(SavedTimer).filter_by(enabled=True):
             if timer.fire_at <= now:
                 if timer.repeat_daily:
                     timer.fire_at = timers.next_at(timer.fire_at.time())
                 else:
                     timer.enabled = False
         db.commit()
-        for timer in db.query(TimerDB).filter_by(enabled=True):
+        for timer in db.query(SavedTimer).filter_by(enabled=True):
             arm(timer)

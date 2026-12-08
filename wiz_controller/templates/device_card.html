@@ -1,8 +1,7 @@
 {# device: a dict from main.device_details(). view: the page to return to after toggling. #}
 {% macro identity(device, view) %}
   <div class="card-top">
-    <form action="/toggle_power" method="post">
-      <input type="hidden" name="ip" value="{{ device.ip }}">
+    <form action="/devices/{{ device.ip }}/toggle" method="post">
       <input type="hidden" name="view" value="{{ view }}">
       <button type="submit" class="device-icon power-toggle{% if device.state %} is-on{% endif %}"
               aria-label="Toggle power for {{ device.label }}"

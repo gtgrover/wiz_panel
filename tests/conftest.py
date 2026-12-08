@@ -20,7 +20,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 import main  # noqa: E402
 import timers as timers_module  # noqa: E402
-from database import SessionLocal, WizDeviceDB, RoomDB, RoomPresetDB, TimerDB, TimerTargetDB, create_tables  # noqa: E402
+from database import SessionLocal, Device, Room, RoomPreset, SavedTimer, TimerTarget, create_tables  # noqa: E402
 
 create_tables()  # the app does this at startup, which TestClient skips here
 
@@ -96,14 +96,14 @@ def timers_created(monkeypatch):
 def home(lights):
     """Two rooms: 'r1' with two lights, 'r2' with one. All lights start off."""
     with SessionLocal() as db:
-        for table in (TimerTargetDB, TimerDB, RoomPresetDB, WizDeviceDB, RoomDB):
+        for table in (TimerTarget, SavedTimer, RoomPreset, Device, Room):
             db.query(table).delete()
         db.add_all([
-            RoomDB(room_id="r1", name="Kitchen"),
-            RoomDB(room_id="r2", name="Hall"),
-            WizDeviceDB(ip="10.0.0.1", alias="Sink", room_id="r1", is_new=False),
-            WizDeviceDB(ip="10.0.0.2", alias="Table", room_id="r1", is_new=False),
-            WizDeviceDB(ip="10.0.0.3", alias="Door", room_id="r2", is_new=False),
+            Room(room_id="r1", name="Kitchen"),
+            Room(room_id="r2", name="Hall"),
+            Device(ip="10.0.0.1", alias="Sink", room_id="r1", is_new=False),
+            Device(ip="10.0.0.2", alias="Table", room_id="r1", is_new=False),
+            Device(ip="10.0.0.3", alias="Door", room_id="r2", is_new=False),
         ])
         db.commit()
     for ip in ("10.0.0.1", "10.0.0.2", "10.0.0.3"):

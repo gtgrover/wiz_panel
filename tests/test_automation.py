@@ -4,7 +4,7 @@ import datetime
 import pytest
 
 import automation
-from database import SessionLocal, TimerDB, TimerTargetDB, RoomPresetDB
+from database import SessionLocal, SavedTimer, TimerTarget, RoomPreset
 
 ALL_LIGHTS = ("10.0.0.1", "10.0.0.2", "10.0.0.3")
 KITCHEN = ("10.0.0.1", "10.0.0.2")
@@ -15,12 +15,12 @@ def create_timer(client, targets=(), **fields):
     response = client.post("/timers", data=form)
     assert response.status_code == 303
     with SessionLocal() as db:
-        return db.query(TimerDB).order_by(TimerDB.id.desc()).first().id
+        return db.query(SavedTimer).order_by(SavedTimer.id.desc()).first().id
 
 
 def load(timer_id):
     with SessionLocal() as db:
-        return db.get(TimerDB, timer_id)
+        return db.get(SavedTimer, timer_id)
 
 
 def states_sent(lights):
@@ -66,9 +66,9 @@ def test_a_daily_timer_rearms_for_the_next_day(client, lights, timers_created):
 
 def test_a_preset_timer_applies_the_preset(client, lights, timers_created):
     lights.pilots["10.0.0.1"]["state"] = True
-    client.post("/room/r1/save_preset", data={"name": "Evening"})
+    client.post("/rooms/r1/presets", data={"name": "Evening"})
     with SessionLocal() as db:
-        preset_id = db.query(RoomPresetDB).one().id
+        preset_id = db.query(RoomPreset).one().id
     lights.sent.clear()
 
     create_timer(client, action=f"preset:{preset_id}")
@@ -111,8 +111,8 @@ def test_deleting_cancels_and_removes_targets(client, timers_created):
     client.post(f"/timers/{timer_id}/delete")
     assert timers_created[0].cancelled
     with SessionLocal() as db:
-        assert db.query(TimerDB).count() == 0
-        assert db.query(TimerTargetDB).count() == 0
+        assert db.query(SavedTimer).count() == 0
+        assert db.query(TimerTarget).count() == 0
 
 
 def test_a_timer_needs_a_time(client):
@@ -134,9 +134,9 @@ def test_startup_skips_missed_firings(home, timers_created):
     tomorrow = datetime.datetime.now() + datetime.timedelta(days=1)
     with SessionLocal() as db:
         db.add_all([
-            TimerDB(id=1, name="missed once", action="off", fire_at=an_hour_ago, repeat_daily=False, enabled=True),
-            TimerDB(id=2, name="missed daily", action="off", fire_at=an_hour_ago, repeat_daily=True, enabled=True),
-            TimerDB(id=3, name="still ahead", action="off", fire_at=tomorrow, repeat_daily=False, enabled=True),
+            SavedTimer(id=1, name="missed once", action="off", fire_at=an_hour_ago, repeat_daily=False, enabled=True),
+            SavedTimer(id=2, name="missed daily", action="off", fire_at=an_hour_ago, repeat_daily=True, enabled=True),
+            SavedTimer(id=3, name="still ahead", action="off", fire_at=tomorrow, repeat_daily=False, enabled=True),
         ])
         db.commit()
 

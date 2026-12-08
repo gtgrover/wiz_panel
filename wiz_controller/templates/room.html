@@ -38,9 +38,7 @@
         <summary>Light settings</summary>
         {{ ip_address(device.ip) }}
         {{ lighting_metrics(device) }}
-        <form class="device-controls" action="/room/control" method="post">
-          <input type="hidden" name="ip" value="{{ device.ip }}">
-          <input type="hidden" name="room_id" value="{{ room.room_id }}">
+        <form class="device-controls" action="/devices/{{ device.ip }}/control" method="post">
           {{ light_controls('light-' ~ loop.index, device.color, device.brightness, device.kelvin) }}
         </form>
       </details>
@@ -52,8 +50,7 @@
 
   <details class="panel">
     <summary>Room Controls</summary>
-    <form action="/room/control_all" method="post">
-      <input type="hidden" name="room_id" value="{{ room.room_id }}">
+    <form action="/rooms/{{ room.room_id }}/control" method="post">
       <div class="actions">
         <button class="btn" name="action" value="on">Turn All On</button>
         <button class="btn" name="action" value="off">Turn All Off</button>
@@ -64,7 +61,7 @@
 
   <details class="panel">
     <summary>Room Presets</summary>
-    <form class="actions preset-save" action="/room/{{ room.room_id }}/save_preset" method="post">
+    <form class="actions preset-save" action="/rooms/{{ room.room_id }}/presets" method="post">
       <input type="text" name="name" placeholder="Preset Name" aria-label="Preset name" required>
       <button class="btn">Save Preset (Current States)</button>
     </form>
@@ -72,16 +69,13 @@
       {% for preset in presets %}
       <li class="preset-row">
         <span class="preset-name">{{ preset.name }}</span>
-        <form action="/room/{{ room.room_id }}/apply_preset" method="post">
-          <input type="hidden" name="preset_id" value="{{ preset.id }}">
+        <form action="/rooms/{{ room.room_id }}/presets/{{ preset.id }}/apply" method="post">
           <button class="btn">Apply</button>
         </form>
-        <form action="/room/{{ room.room_id }}/update_preset" method="post">
-          <input type="hidden" name="preset_id" value="{{ preset.id }}">
+        <form action="/rooms/{{ room.room_id }}/presets/{{ preset.id }}/update" method="post">
           <button class="btn">Update</button>
         </form>
-        <form action="/room/{{ room.room_id }}/delete_preset" method="post">
-          <input type="hidden" name="preset_id" value="{{ preset.id }}">
+        <form action="/rooms/{{ room.room_id }}/presets/{{ preset.id }}/delete" method="post">
           <button class="btn delete-btn">Delete</button>
         </form>
       </li>
@@ -89,8 +83,7 @@
     </ul>
   </details>
 
-  <form class="actions rename" action="/room/rename" method="post">
-    <input type="hidden" name="room_id" value="{{ room.room_id }}">
+  <form class="actions rename" action="/rooms/{{ room.room_id }}/rename" method="post">
     <input type="text" name="name" value="{{ room.name }}" placeholder="Room Name" aria-label="Room name">
     <button class="btn">Rename Room</button>
   </form>
