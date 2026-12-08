@@ -83,7 +83,7 @@ def lights(monkeypatch):
 
 
 @pytest.fixture
-def timers(monkeypatch):
+def timers_created(monkeypatch):
     FakeTimer.created = []
     patch_everywhere(monkeypatch, "Timer", FakeTimer)
     yield FakeTimer.created
@@ -110,5 +110,5 @@ def home(lights):
 
 
 @pytest.fixture
-def client(home, timers):
+def client(home, timers_created):
     return TestClient(main.app, follow_redirects=False)

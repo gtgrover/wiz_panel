@@ -7,10 +7,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 from wiz_discovery import discover_wiz_devices
 from wiz_control import get_pilot, set_state, set_pilot, rgb_from_hex, hex_from_pilot
-from models import devices, groups, WizDevice, DeviceGroup
 from database import SessionLocal, WizDeviceDB, RoomDB, RoomPresetDB
-from rooms import apply_preset, lights_in, snapshot_room, turn_room_off
-import timers
+from rooms import apply_preset, lights_in, snapshot_room
 
 app = FastAPI()
 templates = Jinja2Templates(directory="templates")
@@ -57,11 +55,7 @@ def legacy_devices_page():
 
 @app.post("/discover")
 def discover():
-    found = discover_wiz_devices()
-    for dev in found:
-        ip = dev['ip']
-        if ip not in devices:
-            devices[ip] = WizDevice(ip=ip, alias=f"Wiz-{ip}")
+    discover_wiz_devices()
     return RedirectResponse("/devices", status_code=303)
 
 @app.post("/set_alias")
@@ -72,21 +66,6 @@ def set_alias(ip: str = Form(...), alias: str = Form(...)):
             device.alias = alias
             device.is_new = False  # Mark as not new after renaming
             db.commit()
-    return RedirectResponse("/devices", status_code=303)
-
-@app.post("/create_group")
-def create_group(name: str = Form(...), ips: str = Form(...)):
-    groups[name] = DeviceGroup(name=name, device_ips=ips.split(","))
-    return RedirectResponse("/devices", status_code=303)
-
-@app.post("/turn_on")
-def turn_on(ip: str = Form(...)):
-    set_state(ip, True)
-    return RedirectResponse("/devices", status_code=303)
-
-@app.post("/turn_off")
-def turn_off(ip: str = Form(...)):
-    set_state(ip, False)
     return RedirectResponse("/devices", status_code=303)
 
 @app.post("/toggle_power")
@@ -131,12 +110,7 @@ def room_detail(request: Request, room_id: str):
         devices_db = db.query(WizDeviceDB).filter_by(room_id=room_id).all()
         presets = db.query(RoomPresetDB).filter_by(room_id=room_id).all()
     devices = [device_details(device, get_pilot(device.ip)) for device in devices_db]
-    timer_info = {}
-    for name in ["all_off", *(preset.id for preset in presets)]:
-        info = timers.describe((room_id, name))
-        if info:
-            timer_info[name] = info
-    return templates.TemplateResponse("room.html", {"request": request, "room": room, "devices": devices, "presets": presets, "timer_info": timer_info})
+    return templates.TemplateResponse("room.html", {"request": request, "room": room, "devices": devices, "presets": presets})
 
 @app.post("/room/rename")
 def rename_room(room_id: str = Form(...), name: str = Form(...)):
@@ -217,54 +191,4 @@ def update_room_preset(room_id: str, preset_id: int = Form(...)):
         if preset:
             preset.settings = snapshot_room(db, room_id)
             db.commit()
-    return RedirectResponse(f"/room/{room_id}", status_code=303)
-
-@app.post("/room/{room_id}/all_off")
-def all_off(room_id: str):
-    with SessionLocal() as db:
-        turn_room_off(db, room_id)
-    return RedirectResponse(f"/room/{room_id}", status_code=303)
-
-def room_off_later(room_id):
-    def fire():
-        with SessionLocal() as db:
-            turn_room_off(db, room_id)
-    return fire
-
-def preset_later(room_id, preset_id):
-    def fire():
-        with SessionLocal() as db:
-            preset = db.query(RoomPresetDB).filter_by(id=preset_id, room_id=room_id).first()
-            if preset:
-                apply_preset(preset)
-    return fire
-
-@app.post("/room/{room_id}/all_off_timer")
-def all_off_timer(room_id: str, minutes: int = Form(...)):
-    timers.schedule((room_id, "all_off"), timers.minutes_from_now(minutes), room_off_later(room_id))
-    return RedirectResponse(f"/room/{room_id}", status_code=303)
-
-@app.post("/room/{room_id}/all_off_timer_at")
-def all_off_timer_at(room_id: str, timeofday: str = Form(...)):
-    timers.schedule((room_id, "all_off"), timers.next_time_of_day(timeofday), room_off_later(room_id))
-    return RedirectResponse(f"/room/{room_id}", status_code=303)
-
-@app.post("/room/{room_id}/all_off_timer_clear")
-def all_off_timer_clear(room_id: str):
-    timers.cancel((room_id, "all_off"))
-    return RedirectResponse(f"/room/{room_id}", status_code=303)
-
-@app.post("/room/{room_id}/preset_timer")
-def preset_timer(room_id: str, preset_id: int = Form(...), minutes: int = Form(...)):
-    timers.schedule((room_id, preset_id), timers.minutes_from_now(minutes), preset_later(room_id, preset_id))
-    return RedirectResponse(f"/room/{room_id}", status_code=303)
-
-@app.post("/room/{room_id}/preset_timer_at")
-def preset_timer_at(room_id: str, preset_id: int = Form(...), timeofday: str = Form(...)):
-    timers.schedule((room_id, preset_id), timers.next_time_of_day(timeofday), preset_later(room_id, preset_id))
-    return RedirectResponse(f"/room/{room_id}", status_code=303)
-
-@app.post("/room/{room_id}/preset_timer_clear")
-def preset_timer_clear(room_id: str, preset_id: int = Form(...)):
-    timers.cancel((room_id, preset_id))
     return RedirectResponse(f"/room/{room_id}", status_code=303)

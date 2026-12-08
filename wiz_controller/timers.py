@@ -28,15 +28,6 @@ def cancel(key):
         entry["timer"].cancel()
 
 
-def describe(key):
-    """{'time': 'HH:MM', 'countdown': seconds left} for the template, or None."""
-    entry = scheduled.get(key)
-    if not entry:
-        return None
-    seconds_left = (entry["time"] - datetime.datetime.now()).total_seconds()
-    return {"time": entry["time"].strftime("%H:%M"), "countdown": max(0, int(seconds_left))}
-
-
 def minutes_from_now(minutes):
     return datetime.datetime.now() + datetime.timedelta(minutes=minutes)
 

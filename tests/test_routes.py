@@ -1,12 +1,8 @@
 """Characterization tests: which commands each route sends to the lights.
 
 They pin today's behaviour so the readability refactor can't change it by
-accident. The one exception is marked: presets fired by a timer must send a
-real on/off boolean, which the original code got wrong.
+accident.
 """
-import pytest
-
-import timers as timers_module
 from database import SessionLocal, RoomPresetDB
 
 KITCHEN = ("10.0.0.1", "10.0.0.2")
@@ -70,11 +66,6 @@ def test_room_control_all_from_rooms_page_returns_there(client, lights):
     assert sorted(lights.sent) == [(ip, "setState", {"state": True}) for ip in KITCHEN]
 
 
-def test_all_off(client, lights):
-    client.post("/room/r1/all_off")
-    assert sorted(lights.sent) == [(ip, "setState", {"state": False}) for ip in KITCHEN]
-
-
 # --- presets -----------------------------------------------------------------
 
 def save_evening_preset(client, lights):
@@ -107,49 +98,3 @@ def test_delete_preset(client, lights):
     client.post("/room/r1/delete_preset", data={"preset_id": evening})
     with SessionLocal() as db:
         assert db.query(RoomPresetDB).count() == 0
-
-
-# --- timers ------------------------------------------------------------------
-
-def test_all_off_timer_fires_then_forgets_itself(client, lights, timers):
-    client.post("/room/r1/all_off_timer", data={"minutes": 5})
-    (timer,) = timers
-    assert timer.seconds == pytest.approx(300, abs=1)
-    assert lights.sent == []
-
-    timer.fire()
-    assert sorted(lights.sent) == [(ip, "setState", {"state": False}) for ip in KITCHEN]
-    assert ("r1", "all_off") not in timers_module.scheduled
-
-
-def test_all_off_timer_at_a_past_time_rolls_to_tomorrow(client, timers):
-    client.post("/room/r1/all_off_timer_at", data={"timeofday": "00:00"})
-    (timer,) = timers
-    assert 0 < timer.seconds <= 24 * 60 * 60
-
-
-def test_clearing_a_timer_cancels_it(client, timers):
-    client.post("/room/r1/all_off_timer", data={"minutes": 5})
-    client.post("/room/r1/all_off_timer_clear")
-    assert timers[0].cancelled
-    assert ("r1", "all_off") not in timers_module.scheduled
-
-
-def test_setting_a_timer_again_replaces_the_old_one(client, timers):
-    """Fixed bug: the old timer used to keep running, invisible to the UI."""
-    client.post("/room/r1/all_off_timer", data={"minutes": 5})
-    client.post("/room/r1/all_off_timer", data={"minutes": 10})
-    first, second = timers
-    assert first.cancelled and not second.cancelled
-
-
-def test_preset_timer_sends_boolean_state(client, lights, timers):
-    """Fixed bug: the timer copies used to send the stored 1/-1 as the state."""
-    evening = save_evening_preset(client, lights)
-    client.post("/room/r1/preset_timer", data={"preset_id": evening, "minutes": 1})
-    client.post("/room/r1/preset_timer_at", data={"preset_id": evening, "timeofday": "00:00"})
-    for timer in timers:
-        lights.sent.clear()
-        timer.fire()
-        assert lights.commands_for("10.0.0.1")[0] == ("setState", {"state": True})
-        assert lights.commands_for("10.0.0.2")[0] == ("setState", {"state": False})

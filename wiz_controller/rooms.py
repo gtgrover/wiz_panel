@@ -7,13 +7,6 @@ def lights_in(db, room_id):
     return db.query(WizDeviceDB).filter_by(room_id=room_id).all()
 
 
-def turn_room_off(db, room_id):
-    for light in lights_in(db, room_id):
-        set_state(light.ip, False)
-        light.state = False
-    db.commit()
-
-
 def snapshot_room(db, room_id):
     """Capture every light's current settings as a preset's ``settings`` list."""
     settings = []
