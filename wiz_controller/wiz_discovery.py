@@ -2,6 +2,7 @@
 import socket
 import json
 from database import SessionLocal, WizDeviceDB, RoomDB
+from wiz_control import WIZ_PORT
 
 def discover_wiz_devices(timeout=2):
     devices = []
@@ -11,7 +12,7 @@ def discover_wiz_devices(timeout=2):
     udp_socket.settimeout(timeout)
     db = SessionLocal()
     try:
-        udp_socket.sendto(message, ('255.255.255.255', 38899))
+        udp_socket.sendto(message, ('255.255.255.255', WIZ_PORT))
         while True:
             try:
                 data, addr = udp_socket.recvfrom(1024)
