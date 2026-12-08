@@ -14,7 +14,8 @@ WiZ Panel is a self-hosted, browser-based controller for Philips WiZ smart light
 
 - **Devices** lets you discover lights, rename them, toggle their power, and see their reported lighting settings.
 - **Rooms** groups lights using the room IDs reported by the devices. Open a room to rename it or adjust power, brightness, color, and white temperature for individual lights or the whole room, depending on what the lights support.
-- **Room Presets** saves the current state of each light in a room so you can restore it later. Apply a preset or turn the room off after a countdown or at a specific local time.
+- **Room Presets** saves the current state of each light in a room so you can restore it later.
+- **Timers** turn lights on or off, or apply a preset, after a countdown or at a time of day, once or every day. Assign a timer to individual lights, rooms, or the whole house, so the lights keep a routine while nobody is home.
 
 ## Panel preview
 
@@ -52,9 +53,9 @@ If the container cannot write to `wiz-data/`, run `id -u` and `id -g` as the use
 
 ## Data and timers
 
-SQLite stores discovered devices, names, and room presets in `wiz-data/wiz_devices.db`. This file stays on the host when the container is rebuilt or replaced. To migrate an existing installation, stop the original app and copy its `wiz_devices.db` into `wiz-data/` before starting the container for the first time.
+SQLite stores discovered devices, names, room presets, and timers in `wiz-data/wiz_devices.db`. This file stays on the host when the container is rebuilt or replaced. To migrate an existing installation, stop the original app and copy its `wiz_devices.db` into `wiz-data/` before starting the container for the first time.
 
-Timers run once and are cleared when the app restarts. A time of day that has already passed is scheduled for the next day. The container uses the host’s local time.
+Timers are saved and re-armed when the app restarts. Firings missed while the app was stopped are skipped rather than run late: a daily timer moves on to its next time, and a one-off timer is disabled. A time of day that has already passed is scheduled for the next day. The container uses the host’s local time.
 
 ## Run directly with Python
 

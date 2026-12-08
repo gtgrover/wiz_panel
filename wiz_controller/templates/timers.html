@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% set page = 'timers' %}
+{% block title %}Timers{% endblock %}
+
+{% macro target_choices(checked) %}
+  <label class="choice"><input type="checkbox" name="targets" value="house" {% if 'house' in checked %}checked{% endif %}> Whole house</label>
+  {% if rooms %}
+  <p class="choice-heading">Rooms</p>
+  <div class="choice-list">
+    {% for room in rooms %}
+    {% set value = 'room:' ~ room.room_id %}
+    <label class="choice"><input type="checkbox" name="targets" value="{{ value }}" {% if value in checked %}checked{% endif %}> {{ room.name }}</label>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if lights %}
+  <p class="choice-heading">Lights</p>
+  <div class="choice-list">
+    {% for light in lights %}
+    {% set value = 'device:' ~ light.ip %}
+    <label class="choice"><input type="checkbox" name="targets" value="{{ value }}" {% if value in checked %}checked{% endif %}> {{ light.alias }}</label>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endmacro %}
+
+{% macro describe_action(timer) %}
+  {%- if timer.action == 'preset' -%}
+    Applies preset “{{ preset_names.get(timer.preset_id, 'deleted preset') }}”
+  {%- else -%}
+    Turns {{ timer.action }}
+  {%- endif -%}
+{% endmacro %}
+
+{% macro target_name(target) %}
+  {%- if target.kind == 'house' %}the whole house
+  {%- elif target.kind == 'room' %}{{ room_names.get(target.ref, target.ref) }}
+  {%- else %}{{ light_names.get(target.ref, target.ref) }}
+  {%- endif %}
+{%- endmacro %}
+
+{% block content %}
+  <div class="page-heading">
+    <div><h1>Timers</h1><p>Switch lights at a set time, even when nobody is home.</p></div>
+  </div>
+
+  <details class="panel" {% if not timers %}open{% endif %}>
+    <summary>New timer</summary>
+    <form class="form-stack" action="/timers" method="post">
+      <label>Name <input type="text" name="name" placeholder="Evening lights" required></label>
+
+      <label>Action
+        <select name="action">
+          <option value="on">Turn on</option>
+          <option value="off">Turn off</option>
+          {% if presets %}
+          <optgroup label="Apply a preset">
+            {% for preset in presets %}
+            <option value="preset:{{ preset.id }}">{{ preset.name }} ({{ room_names.get(preset.room_id, preset.room_id) }})</option>
+            {% endfor %}
+          </optgroup>
+          {% endif %}
+        </select>
+      </label>
+
+      <fieldset>
+        <legend>When</legend>
+        <label class="choice"><input type="radio" name="when" value="at" checked> At
+          <input type="time" name="time_of_day" aria-label="Time of day"></label>
+        <label class="choice"><input type="checkbox" name="repeat_daily" value="true"> Repeat every day</label>
+        <label class="choice"><input type="radio" name="when" value="in"> In
+          <input type="number" name="minutes" min="1" max="1440" aria-label="Minutes from now"> minutes</label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Assign to</legend>
+        <p class="hint">A preset switches its own room's lights, so these apply only to turning on or off. You can change them later.</p>
+        {{ target_choices([]) }}
+      </fieldset>
+
+      <div><button class="btn primary">Create timer</button></div>
+    </form>
+  </details>
+
+  {% if timers %}
+  <ul class="card-grid">
+    {% for timer in timers %}
+    <li class="card{% if not timer.enabled %} is-disabled{% endif %}">
+      <h3>{{ timer.name }}
+        {% if timer.repeat_daily %}<span class="badge">Daily</span>{% endif %}
+        {% if not timer.enabled %}<span class="badge">Off</span>{% endif %}
+      </h3>
+      <p class="device-room">
+        {{ describe_action(timer) }}
+        {% if timer.enabled %}· next {{ timer.fire_at.strftime('%a %H:%M') }}{% else %}· at {{ timer.fire_at.strftime('%H:%M') }}{% endif %}
+      </p>
+      {% if timer.action != 'preset' %}
+      <p class="device-room">For
+        {% for target in timer.targets %}{{ target_name(target) }}{{ ', ' if not loop.last }}{% else %}nothing yet{% endfor %}
+      </p>
+      {% endif %}
+
+      <div class="actions card-actions">
+        <form action="/timers/{{ timer.id }}/toggle" method="post">
+          <button class="btn">{{ 'Disable' if timer.enabled else 'Enable' }}</button>
+        </form>
+        <form action="/timers/{{ timer.id }}/delete" method="post">
+          <button class="btn delete-btn">Delete</button>
+        </form>
+      </div>
+
+      {% if timer.action != 'preset' %}
+      <details class="card-controls">
+        <summary>Assigned to</summary>
+        <form class="form-stack" action="/timers/{{ timer.id }}/targets" method="post">
+          {{ target_choices(assigned[timer.id]) }}
+          <div><button class="btn">Save</button></div>
+        </form>
+      </details>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+{% endblock %}

@@ -1,5 +1,7 @@
 # FastAPI app entry point
-from fastapi import FastAPI, Request, Form
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
@@ -7,10 +9,17 @@ from concurrent.futures import ThreadPoolExecutor
 
 from wiz_discovery import discover_wiz_devices
 from wiz_control import get_pilot, set_state, set_pilot, rgb_from_hex, hex_from_pilot
-from database import SessionLocal, WizDeviceDB, RoomDB, RoomPresetDB
+from database import SessionLocal, WizDeviceDB, RoomDB, RoomPresetDB, TimerDB
 from rooms import apply_preset, lights_in, snapshot_room
+import automation
+import timers
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app):
+    automation.arm_saved_timers()
+    yield
+
+app = FastAPI(lifespan=lifespan)
 templates = Jinja2Templates(directory="templates")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
@@ -192,3 +201,89 @@ def update_room_preset(room_id: str, preset_id: int = Form(...)):
             preset.settings = snapshot_room(db, room_id)
             db.commit()
     return RedirectResponse(f"/room/{room_id}", status_code=303)
+
+
+@app.get("/timers", response_class=HTMLResponse)
+def timers_page(request: Request):
+    with SessionLocal() as db:
+        saved = db.query(TimerDB).order_by(TimerDB.enabled.desc(), TimerDB.fire_at).all()
+        rooms = db.query(RoomDB).order_by(RoomDB.name).all()
+        lights = db.query(WizDeviceDB).order_by(WizDeviceDB.alias).all()
+        presets = db.query(RoomPresetDB).all()
+    return templates.TemplateResponse("timers.html", {
+        "request": request,
+        "timers": saved,
+        "assigned": {timer.id: automation.target_values(timer) for timer in saved},
+        "rooms": rooms,
+        "room_names": {room.room_id: room.name for room in rooms},
+        "lights": lights,
+        "light_names": {light.ip: light.alias for light in lights},
+        "presets": presets,
+        "preset_names": {preset.id: preset.name for preset in presets},
+    })
+
+@app.post("/timers")
+def create_timer(
+    name: str = Form(...),
+    action: str = Form(...),
+    when: str = Form(...),
+    minutes: str = Form(""),
+    time_of_day: str = Form(""),
+    repeat_daily: bool = Form(False),
+    targets: list[str] = Form([]),
+):
+    if when == "in" and minutes.isdigit():
+        fire_at, repeat_daily = timers.minutes_from_now(int(minutes)), False
+    elif when == "at" and time_of_day:
+        fire_at = timers.next_time_of_day(time_of_day)
+    else:
+        raise HTTPException(400, "Choose a number of minutes or a time of day.")
+
+    action, _, preset_id = action.partition(":")  # "on", "off" or "preset:<id>"
+    timer = TimerDB(
+        name=name,
+        action=action,
+        preset_id=int(preset_id) if preset_id else None,
+        fire_at=fire_at,
+        repeat_daily=repeat_daily,
+        targets=automation.parse_targets(targets),
+    )
+    with SessionLocal() as db:
+        db.add(timer)
+        db.commit()
+        automation.arm(timer)
+    return RedirectResponse("/timers", status_code=303)
+
+@app.post("/timers/{timer_id}/targets")
+def assign_timer(timer_id: int, targets: list[str] = Form([])):
+    with SessionLocal() as db:
+        timer = db.get(TimerDB, timer_id)
+        if timer:
+            timer.targets = automation.parse_targets(targets)
+            db.commit()
+    return RedirectResponse("/timers", status_code=303)
+
+@app.post("/timers/{timer_id}/toggle")
+def toggle_timer(timer_id: int):
+    with SessionLocal() as db:
+        timer = db.get(TimerDB, timer_id)
+        if timer:
+            timer.enabled = not timer.enabled
+            if timer.enabled:
+                timer.fire_at = timers.next_at(timer.fire_at.time())
+                db.commit()
+                automation.arm(timer)
+            else:
+                db.commit()
+                automation.disarm(timer_id)
+    return RedirectResponse("/timers", status_code=303)
+
+@app.post("/timers/{timer_id}/delete")
+def delete_timer(timer_id: int):
+    automation.disarm(timer_id)
+    with SessionLocal() as db:
+        timer = db.get(TimerDB, timer_id)
+        if timer:
+            db.delete(timer)
+            db.commit()
+    return RedirectResponse("/timers", status_code=303)

@@ -107,7 +107,7 @@ summary { color: var(--accent); cursor: pointer; font-size: .9rem; }
 .rename, .device-controls { margin-top: .65rem; }
 .rename input { flex: 1 1 8rem; width: 8rem; }
 
-.btn, input[type="text"] {
+.btn, input[type="text"], input[type="time"], input[type="number"], select {
   border: 1px solid var(--border);
   border-radius: .55rem;
   color: var(--ink);
@@ -118,7 +118,8 @@ summary { color: var(--accent); cursor: pointer; font-size: .9rem; }
 .primary { background: var(--accent); border-color: transparent; color: #141c34; }
 .primary:hover { background: #c3d0ff; }
 .delete-btn { color: #ffc6d1; }
-input[type="text"] { background: var(--background); }
+input[type="text"], input[type="time"], input[type="number"], select { background: var(--background); }
+input[type="number"] { width: 5.5rem; }
 input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
 input[type="color"] { vertical-align: middle; }
 .room-card { flex-direction: row; align-items: center; gap: .8rem; }
@@ -137,3 +138,15 @@ pre { margin-bottom: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .preset-row span { overflow-wrap: anywhere; min-width: 6rem; }
 .room-devices { margin-top: 1rem; align-items: start; }
 .empty { margin-block: 0; color: var(--muted); grid-column: 1 / -1; }
+
+/* Timers page */
+.form-stack { display: grid; gap: 1rem; justify-items: start; }
+.form-stack > label { display: grid; gap: .35rem; }
+fieldset { border: 1px solid var(--border); border-radius: .75rem; padding: .75rem 1rem 1rem; margin: 0; display: grid; gap: .6rem; justify-items: start; }
+legend { color: var(--muted); padding-inline: .35rem; }
+.choice { display: inline-flex; align-items: center; gap: .5rem; }
+.choice input[type="checkbox"], .choice input[type="radio"] { accent-color: var(--accent); }
+.choice-heading, .hint { color: var(--muted); font-size: .85rem; margin: .25rem 0 0; }
+.choice-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .4rem 1rem; width: 100%; }
+.card-actions { margin-top: .9rem; }
+.card.is-disabled { opacity: .65; }

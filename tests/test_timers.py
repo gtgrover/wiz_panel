@@ -35,3 +35,11 @@ def test_a_time_of_day_already_past_means_tomorrow():
     now = datetime.datetime.now()
     fire_at = timers.next_time_of_day("00:00")
     assert now < fire_at <= now + datetime.timedelta(days=1)
+
+
+def test_a_pending_timer_does_not_block_shutdown():
+    timers.schedule("kitchen", timers.minutes_from_now(60), lambda: None)
+    try:
+        assert timers.scheduled["kitchen"]["timer"].daemon
+    finally:
+        timers.cancel("kitchen")

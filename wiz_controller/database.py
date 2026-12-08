@@ -1,8 +1,7 @@
 # Database setup for Wiz devices
 import os
-from sqlalchemy import create_engine, Column, String, Integer, Boolean, JSON
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy import create_engine, Column, String, Integer, Boolean, DateTime, ForeignKey, JSON
+from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.environ.get("WIZ_DB_PATH", os.path.join(BASE_DIR, "wiz_devices.db"))
@@ -33,5 +32,25 @@ class RoomPresetDB(Base):
     room_id = Column(String, index=True)
     name = Column(String, index=True)
     settings = Column(JSON)  # Stores a list of device settings for the room
+
+class TimerDB(Base):
+    """A saved timer. It does nothing until lights are assigned to it (see TimerTargetDB)."""
+    __tablename__ = "timers"
+    id = Column(Integer, primary_key=True)
+    name = Column(String)
+    action = Column(String)  # "on", "off" or "preset"
+    preset_id = Column(Integer, nullable=True)  # only for action "preset"; the preset knows its own lights
+    fire_at = Column(DateTime)  # the next firing, in local time
+    repeat_daily = Column(Boolean, default=False)
+    enabled = Column(Boolean, default=True)
+    targets = relationship("TimerTargetDB", cascade="all, delete-orphan", lazy="selectin")
+
+class TimerTargetDB(Base):
+    """One thing a timer switches: a device (by IP), a room (by WiZ room id) or the whole house."""
+    __tablename__ = "timer_targets"
+    id = Column(Integer, primary_key=True)
+    timer_id = Column(Integer, ForeignKey("timers.id"), index=True)
+    kind = Column(String)  # "device", "room" or "house"
+    ref = Column(String, nullable=True)  # the IP or room id; empty for "house"
 
 Base.metadata.create_all(bind=engine)

@@ -20,10 +20,10 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 import main  # noqa: E402
 import timers as timers_module  # noqa: E402
-from database import SessionLocal, WizDeviceDB, RoomDB, RoomPresetDB  # noqa: E402
+from database import SessionLocal, WizDeviceDB, RoomDB, RoomPresetDB, TimerDB, TimerTargetDB  # noqa: E402
 
 # Modules that may hold their own reference to a network function or Timer.
-PATCHABLE_MODULES = ("main", "wiz_control", "rooms", "timers")
+PATCHABLE_MODULES = ("main", "wiz_control", "rooms", "timers", "automation")
 
 
 class FakeLights:
@@ -94,7 +94,7 @@ def timers_created(monkeypatch):
 def home(lights):
     """Two rooms: 'r1' with two lights, 'r2' with one. All lights start off."""
     with SessionLocal() as db:
-        for table in (RoomPresetDB, WizDeviceDB, RoomDB):
+        for table in (TimerTargetDB, TimerDB, RoomPresetDB, WizDeviceDB, RoomDB):
             db.query(table).delete()
         db.add_all([
             RoomDB(room_id="r1", name="Kitchen"),
