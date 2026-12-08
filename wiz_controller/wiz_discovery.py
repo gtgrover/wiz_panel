@@ -7,11 +7,9 @@ from wiz_control import WIZ_PORT
 def discover_wiz_devices(timeout=2):
     devices = []
     message = json.dumps({"method": "getSystemConfig", "params": {}}).encode()
-    udp_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    udp_socket.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-    udp_socket.settimeout(timeout)
-    db = SessionLocal()
-    try:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp_socket, SessionLocal() as db:
+        udp_socket.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        udp_socket.settimeout(timeout)
         udp_socket.sendto(message, ('255.255.255.255', WIZ_PORT))
         while True:
             try:
@@ -32,7 +30,4 @@ def discover_wiz_devices(timeout=2):
                         db.commit()
             except socket.timeout:
                 break
-    finally:
-        udp_socket.close()
-        db.close()
     return devices

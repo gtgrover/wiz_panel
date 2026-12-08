@@ -9,7 +9,7 @@ from wiz_discovery import discover_wiz_devices
 from wiz_control import get_pilot, set_state, set_pilot, rgb_from_hex, hex_from_pilot
 from models import devices, groups, WizDevice, DeviceGroup
 from database import SessionLocal, WizDeviceDB, RoomDB, RoomPresetDB
-from rooms import apply_preset, snapshot_room, turn_room_off
+from rooms import apply_preset, lights_in, snapshot_room, turn_room_off
 import timers
 
 app = FastAPI()
@@ -66,13 +66,12 @@ def discover():
 
 @app.post("/set_alias")
 def set_alias(ip: str = Form(...), alias: str = Form(...)):
-    db = SessionLocal()
-    device = db.query(WizDeviceDB).filter_by(ip=ip).first()
-    if device:
-        device.alias = alias
-        device.is_new = False  # Mark as not new after renaming
-        db.commit()
-    db.close()
+    with SessionLocal() as db:
+        device = db.query(WizDeviceDB).filter_by(ip=ip).first()
+        if device:
+            device.alias = alias
+            device.is_new = False  # Mark as not new after renaming
+            db.commit()
     return RedirectResponse("/devices", status_code=303)
 
 @app.post("/create_group")
@@ -127,67 +126,62 @@ def rooms(request: Request):
 
 @app.get("/room/{room_id}", response_class=HTMLResponse)
 def room_detail(request: Request, room_id: str):
-    db = SessionLocal()
-    room = db.query(RoomDB).filter_by(room_id=room_id).first()
-    devices_db = db.query(WizDeviceDB).filter_by(room_id=room_id).all()
-    presets = db.query(RoomPresetDB).filter_by(room_id=room_id).all()
+    with SessionLocal() as db:
+        room = db.query(RoomDB).filter_by(room_id=room_id).first()
+        devices_db = db.query(WizDeviceDB).filter_by(room_id=room_id).all()
+        presets = db.query(RoomPresetDB).filter_by(room_id=room_id).all()
     devices = [device_details(device, get_pilot(device.ip)) for device in devices_db]
     timer_info = {}
     for name in ["all_off", *(preset.id for preset in presets)]:
         info = timers.describe((room_id, name))
         if info:
             timer_info[name] = info
-    db.close()
     return templates.TemplateResponse("room.html", {"request": request, "room": room, "devices": devices, "presets": presets, "timer_info": timer_info})
 
 @app.post("/room/rename")
 def rename_room(room_id: str = Form(...), name: str = Form(...)):
-    db = SessionLocal()
-    room = db.query(RoomDB).filter_by(room_id=room_id).first()
-    if room:
-        room.name = name
-        db.commit()
-    db.close()
+    with SessionLocal() as db:
+        room = db.query(RoomDB).filter_by(room_id=room_id).first()
+        if room:
+            room.name = name
+            db.commit()
     return RedirectResponse(f"/room/{room_id}", status_code=303)
 
 @app.post("/room/control")
 def room_control(ip: str = Form(...), action: str = Form(...), room_id: str = Form(...), color: str = Form(None), brightness: str = Form(None), kelvin: str = Form(None)):
-    db = SessionLocal()
-    device = db.query(WizDeviceDB).filter_by(ip=ip).first()
-    if device:
-        if action == "on":
-            set_state(ip, True)
-            device.state = True
-        elif action == "off":
-            set_state(ip, False)
-            device.state = False
-        elif action == "set_color" and color:
-            set_pilot(ip, **rgb_from_hex(color))
-        elif action == "set_brightness" and brightness:
-            set_pilot(ip, dimming=int(brightness))
-        elif action == "set_kelvin" and kelvin:
-            set_pilot(ip, temp=int(kelvin))
-        db.commit()
-    db.close()
+    with SessionLocal() as db:
+        device = db.query(WizDeviceDB).filter_by(ip=ip).first()
+        if device:
+            if action == "on":
+                set_state(ip, True)
+                device.state = True
+            elif action == "off":
+                set_state(ip, False)
+                device.state = False
+            elif action == "set_color" and color:
+                set_pilot(ip, **rgb_from_hex(color))
+            elif action == "set_brightness" and brightness:
+                set_pilot(ip, dimming=int(brightness))
+            elif action == "set_kelvin" and kelvin:
+                set_pilot(ip, temp=int(kelvin))
+            db.commit()
     return RedirectResponse(f"/room/{room_id}", status_code=303)
 
 @app.post("/room/control_all")
 def room_control_all(room_id: str = Form(...), action: str = Form(...), color: str = Form(None), brightness: str = Form(None), kelvin: str = Form(None), view: str = Form("room")):
-    db = SessionLocal()
-    devices = db.query(WizDeviceDB).filter_by(room_id=room_id).all()
-    for device in devices:
-        if action in ("on", "off"):
-            state = action == "on"
-            set_state(device.ip, state)
-            device.state = state
-        elif action == "set_color" and color:
-            set_pilot(device.ip, **rgb_from_hex(color))
-        elif action == "set_brightness" and brightness:
-            set_pilot(device.ip, dimming=int(brightness))
-        elif action == "set_kelvin" and kelvin:
-            set_pilot(device.ip, temp=int(kelvin))
-    db.commit()
-    db.close()
+    with SessionLocal() as db:
+        for device in lights_in(db, room_id):
+            if action in ("on", "off"):
+                state = action == "on"
+                set_state(device.ip, state)
+                device.state = state
+            elif action == "set_color" and color:
+                set_pilot(device.ip, **rgb_from_hex(color))
+            elif action == "set_brightness" and brightness:
+                set_pilot(device.ip, dimming=int(brightness))
+            elif action == "set_kelvin" and kelvin:
+                set_pilot(device.ip, temp=int(kelvin))
+        db.commit()
     if view == "rooms":
         return RedirectResponse("/rooms", status_code=303)
     return RedirectResponse(f"/room/{room_id}", status_code=303)
@@ -209,12 +203,11 @@ def apply_room_preset(room_id: str, preset_id: int = Form(...)):
 
 @app.post("/room/{room_id}/delete_preset")
 def delete_room_preset(room_id: str, preset_id: int = Form(...)):
-    db = SessionLocal()
-    preset = db.query(RoomPresetDB).filter_by(id=preset_id, room_id=room_id).first()
-    if preset:
-        db.delete(preset)
-        db.commit()
-    db.close()
+    with SessionLocal() as db:
+        preset = db.query(RoomPresetDB).filter_by(id=preset_id, room_id=room_id).first()
+        if preset:
+            db.delete(preset)
+            db.commit()
     return RedirectResponse(f"/room/{room_id}", status_code=303)
 
 @app.post("/room/{room_id}/update_preset")
