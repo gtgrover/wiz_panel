@@ -20,7 +20,9 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 import main  # noqa: E402
 import timers as timers_module  # noqa: E402
-from database import SessionLocal, WizDeviceDB, RoomDB, RoomPresetDB, TimerDB, TimerTargetDB  # noqa: E402
+from database import SessionLocal, WizDeviceDB, RoomDB, RoomPresetDB, TimerDB, TimerTargetDB, create_tables  # noqa: E402
+
+create_tables()  # the app does this at startup, which TestClient skips here
 
 # Modules that may hold their own reference to a network function or Timer.
 PATCHABLE_MODULES = ("main", "wiz_control", "rooms", "timers", "automation")

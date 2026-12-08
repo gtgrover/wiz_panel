@@ -53,4 +53,7 @@ class TimerTargetDB(Base):
     kind = Column(String)  # "device", "room" or "house"
     ref = Column(String, nullable=True)  # the IP or room id; empty for "house"
 
-Base.metadata.create_all(bind=engine)
+
+def create_tables():
+    """Create any missing tables. Existing tables and their data are left as they are."""
+    Base.metadata.create_all(bind=engine)

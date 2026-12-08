@@ -18,9 +18,6 @@ class FakeBroadcastSocket:
     def __exit__(self, *exc):
         return False
 
-    def close(self):
-        pass
-
     def setsockopt(self, *args):
         pass
 
@@ -37,15 +34,23 @@ class FakeBroadcastSocket:
         return json.dumps({"result": {"roomId": room_id}}).encode(), (ip, 38899)
 
 
-def test_discovery_saves_new_lights_and_rooms(home, monkeypatch):
-    replies = [("10.0.0.9", "r9"), ("10.0.0.9", "r9"), ("10.0.0.1", "r1")]
+def fake_network(monkeypatch, replies):
     monkeypatch.setattr(wiz_discovery.socket, "socket", lambda *args: FakeBroadcastSocket(replies))
 
-    found = wiz_discovery.discover_wiz_devices()
 
-    assert [light["ip"] for light in found] == ["10.0.0.9", "10.0.0.1"]
+def test_scan_lists_each_light_once(monkeypatch):
+    fake_network(monkeypatch, [("10.0.0.9", "r9"), ("10.0.0.9", "r9"), ("10.0.0.1", "r1")])
+    assert list(wiz_discovery.scan()) == ["10.0.0.9", "10.0.0.1"]
+
+
+def test_discover_saves_new_lights_and_rooms(client, monkeypatch):
+    replies = {ip: {"result": {"roomId": room}} for ip, room in [("10.0.0.8", "r9"), ("10.0.0.9", "r9"), ("10.0.0.1", "r1")]}
+    monkeypatch.setattr(wiz_discovery, "scan", lambda: replies)
+
+    assert client.post("/discover").status_code == 303
+
     with SessionLocal() as db:
         new_light = db.query(WizDeviceDB).filter_by(ip="10.0.0.9").one()
         assert (new_light.alias, new_light.room_id, new_light.is_new) == ("Wiz-10.0.0.9", "r9", True)
-        assert db.query(RoomDB).filter_by(room_id="r9").one().name == "Room r9"
+        assert db.query(RoomDB).filter_by(room_id="r9").one().name == "Room r9"  # once, though two lights are in it
         assert db.query(WizDeviceDB).filter_by(ip="10.0.0.1").one().alias == "Sink"  # existing light untouched

@@ -13,10 +13,11 @@ from fastapi.templating import Jinja2Templates
 
 import automation
 import timers
-from database import SessionLocal, WizDeviceDB, RoomDB, RoomPresetDB, TimerDB
+from database import SessionLocal, WizDeviceDB, RoomDB, RoomPresetDB, TimerDB, create_tables
 from rooms import apply_preset, lights_in, snapshot_room
 from wiz_control import get_pilot, set_state, set_pilot, rgb_from_hex, hex_from_pilot
-from wiz_discovery import discover_wiz_devices, default_alias
+import wiz_discovery
+from wiz_discovery import default_alias
 
 # Asking a light for its status waits up to 2 s if it is offline, so pages ask
 # every light at once instead of one after another.
@@ -25,6 +26,7 @@ STATUS_WORKERS = 16
 
 @asynccontextmanager
 async def lifespan(app):
+    create_tables()
     automation.arm_saved_timers()
     yield
 
@@ -95,7 +97,9 @@ def legacy_devices_page():
 
 @app.post("/discover")
 def discover():
-    discover_wiz_devices()
+    replies = wiz_discovery.scan()  # listens for a couple of seconds; no session open meanwhile
+    with SessionLocal() as db:
+        wiz_discovery.save_new_lights(db, replies)
     return RedirectResponse("/devices", status_code=303)
 
 
