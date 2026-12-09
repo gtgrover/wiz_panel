@@ -26,8 +26,13 @@ def snapshot_room(db, room_id):
 def apply_preset(preset):
     for setting in preset.settings:
         ip = setting["ip"]
-        set_state(ip, is_on(setting["state"]))
+        if not is_on(setting["state"]):
+            # A WiZ light switches itself on when it receives new settings,
+            # so a light saved as off gets "off" and nothing else.
+            set_state(ip, False)
+            continue
 
+        set_state(ip, True)
         pilot = {}
         if setting.get("color"):
             r, g, b = setting["color"]

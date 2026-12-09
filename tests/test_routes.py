@@ -97,6 +97,13 @@ def test_apply_preset_restores_saved_state(client, lights):
     assert lights.commands_for("10.0.0.2")[0] == ("setState", {"state": False})
 
 
+def test_apply_preset_leaves_off_lights_off(client, lights):
+    """A WiZ light switches on when it gets new settings, so an off light gets only "off"."""
+    evening = save_evening_preset(client, lights)
+    client.post(f"/rooms/r1/presets/{evening}/apply")
+    assert lights.commands_for("10.0.0.2") == [("setState", {"state": False})]
+
+
 def test_update_preset_takes_a_fresh_snapshot(client, lights):
     evening = save_evening_preset(client, lights)
     lights.pilots["10.0.0.1"]["dimming"] = 20
