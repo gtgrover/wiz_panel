@@ -224,3 +224,8 @@ __marimo__/
 
 # db data
 wiz_devices.db
+
+# macOS
+.DS_Store
+._*
+__MACOSX/
